@@ -199,14 +199,15 @@ If you need recovery (restore a checkpoint, reconcile dependencies, quarantine a
 
 ## Publishing
 
-Releases are published to npm by GitHub Actions:
+Releases are published to npm by GitHub Actions using **npm Trusted Publishing (OIDC)** — no long-lived npm token is stored in this repository:
 
 - pushing a `v*` tag runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml): tests first, then `npm publish --access public`;
-- npm authentication uses the repository secret `NPM_TOKEN` — a granular npm token scoped to this package with the **Bypass 2FA** option enabled (configure it in the repository's **Settings → Secrets and variables → Actions**);
-- `npm publish --provenance` (with `id-token: write`) attaches provenance attestations to the published package;
-- no npm token is stored in the repository files.
+- the workflow requests `id-token: write`, and npm authenticates through the Trusted Publisher connection configured on npmjs.com for package `dsh-host-doctor` — GitHub repository `Aleks-god/dsh-host-doctor`, workflow filename `publish.yml`, allowed actions `npm publish` and `npm stage publish` (no environment);
+- the workflow checks that the npm CLI is at least `11.5.1` (the minimum for trusted publishing);
+- npm generates the provenance attestation automatically for trusted publishing from this public repository; no `--provenance` flag or token is needed;
+- a newly created trusted publisher connection is validated by the first successful publish and expires if that does not happen within two days.
 
-Trusted Publishing (OIDC, no long-lived token) is the planned next step and requires two-factor authentication to be configured on the npm account first.
+Token-based publishing is no longer required. Once trusted publishing is validated, the package's npm settings can be restricted to "Require two-factor authentication and disallow tokens", and old granular tokens should be revoked.
 
 To cut a release: bump `version` in `package.json` and `src/version.js`, update `CHANGELOG.md`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z` (optionally create a GitHub Release for that tag).
 

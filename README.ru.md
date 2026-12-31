@@ -165,14 +165,15 @@ npx dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale
 
 ## Публикация
 
-Релизы публикуются в npm через GitHub Actions:
+Релизы публикуются в npm через GitHub Actions с помощью **npm Trusted Publishing (OIDC)** — долгоживущий npm-токен в репозитории не хранится:
 
 - пуш тега `v*` запускает [`.github/workflows/publish.yml`](.github/workflows/publish.yml): сначала тесты, затем `npm publish --access public`;
-- авторизация в npm — через секрет репозитория `NPM_TOKEN`: granular-токен npm, ограниченный этим пакетом, с включённым **Bypass 2FA** (задаётся в **Settings → Secrets and variables → Actions** репозитория);
-- `npm publish --provenance` (при `id-token: write`) прикрепляет provenance-аттестации к опубликованному пакету;
-- сам токен в файлах репозитория не хранится.
+- workflow запрашивает `id-token: write`, а npm аутентифицирует публикацию через Trusted Publisher, настроенный на npmjs.com для пакета `dsh-host-doctor`: GitHub-репозиторий `Aleks-god/dsh-host-doctor`, файл workflow `publish.yml`, разрешённые действия `npm publish` и `npm stage publish` (без environment);
+- workflow проверяет, что npm CLI не ниже `11.5.1` (минимум для trusted publishing);
+- npm автоматически создаёт provenance-аттестацию для trusted publishing из этого публичного репозитория — ни флаг `--provenance`, ни токен не нужны;
+- новая привязка Trusted Publisher подтверждается первой успешной публикацией и истекает, если её не сделать в течение двух дней.
 
-Trusted Publishing (OIDC, без долгоживущего токена) — следующий шаг; для него сначала нужно настроить двухфакторную аутентификацию npm-аккаунта.
+Токен для публикации больше не нужен. После подтверждения trusted publishing доступ к пакету на npm можно ограничить опцией «Require two-factor authentication and disallow tokens», а старые granular-токены — отозвать.
 
 Как выпустить релиз: подними `version` в `package.json` и `src/version.js`, обнови `CHANGELOG.md`, закоммить, затем `git tag vX.Y.Z && git push origin vX.Y.Z` (по желанию — создай GitHub Release для тега).
 

@@ -22,7 +22,11 @@ jobs:
           package-manager-cache: false
 
       - run: node --version && npm --version
+      - name: Verify npm CLI supports trusted publishing
+        run: |
+          node --input-type=module -e "import { execSync } from 'node:child_process'; const parts = execSync('npm --version').toString().trim().split('.').map(Number); const ok = parts[0] > 11 || (parts[0] === 11 && (parts[1] > 5 || (parts[1] === 5 && parts[2] >= 1))); if (!ok) { console.error('npm >= 11.5.1 is required for trusted publishing, got ' + parts.join('.')); process.exit(1); } console.log('npm ' + parts.join('.') + ' supports trusted publishing');"
       - run: npm test
-      - run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted Publishing (OIDC): id-token: write lets npm authenticate with the
+      # trusted publisher configured on npmjs.com for this package and workflow.
+      # No npm token is stored in this repository; provenance is automatic.
+      - run: npm publish --access public

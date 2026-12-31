@@ -165,14 +165,15 @@ npx dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale
 
 ## 发布
 
-发布由 GitHub Actions 完成：
+发布由 GitHub Actions 通过 **npm Trusted Publishing（OIDC）** 完成——仓库中不保存长期 npm token：
 
 - 推送 `v*` 标签会运行 [`.github/workflows/publish.yml`](.github/workflows/publish.yml)：先跑测试，再执行 `npm publish --access public`；
-- npm 认证使用仓库密钥 `NPM_TOKEN`——限定到此包的 granular npm token 并启用 **Bypass 2FA**（在仓库的 **Settings → Secrets and variables → Actions** 配置）；
-- `npm publish --provenance`（配合 `id-token: write`）会为发布的包附加 provenance 证明；
-- 仓库文件中不保存任何 npm token。
+- workflow 申请 `id-token: write`，npm 通过 npmjs.com 上为包 `dsh-host-doctor` 配置的 Trusted Publisher 完成认证：GitHub 仓库 `Aleks-god/dsh-host-doctor`，workflow 文件名 `publish.yml`，允许的动作 `npm publish` 与 `npm stage publish`（不使用 environment）；
+- workflow 会检查 npm CLI 版本不低于 `11.5.1`（trusted publishing 的最低要求）；
+- 对于来自该公开仓库的 trusted publishing，npm 自动生成 provenance 证明，无需 `--provenance` 标志或 token；
+- 新建的 trusted publisher 连接由首次成功发布完成验证；若两天内未发布则过期。
 
-Trusted Publishing（OIDC，无长期 token）是下一步计划，需要先在 npm 账号上启用双因素认证。
+不再需要基于 token 的发布。验证 trusted publishing 之后，可以在 npm 包设置中选择 “Require two-factor authentication and disallow tokens”，并吊销旧的 granular token。
 
 ## 开发
 
