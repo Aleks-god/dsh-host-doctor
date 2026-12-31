@@ -107,7 +107,7 @@ npx dsh-host-doctor --sections host,profile,compatibility
 
 - пуш тега `v*` запускает [`.github/workflows/publish.yml`](.github/workflows/publish.yml): сначала тесты, затем `npm publish --access public`;
 - авторизация в npm — через секрет репозитория `NPM_TOKEN`: granular-токен npm, ограниченный этим пакетом, с включённым **Bypass 2FA** (задаётся в **Settings → Secrets and variables → Actions** репозитория);
-- `id-token: write` позволяет npm прикрепить provenance-аттестации к опубликованному пакету;
+- `npm publish --provenance` (при `id-token: write`) прикрепляет provenance-аттестации к опубликованному пакету;
 - сам токен в файлах репозитория не хранится.
 
 Trusted Publishing (OIDC, без долгоживущего токена) — следующий шаг; для него сначала нужно настроить двухфакторную аутентификацию npm-аккаунта.

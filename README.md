@@ -141,7 +141,7 @@ Releases are published to npm by GitHub Actions:
 
 - pushing a `v*` tag runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml): tests first, then `npm publish --access public`;
 - npm authentication uses the repository secret `NPM_TOKEN` — a granular npm token scoped to this package with the **Bypass 2FA** option enabled (configure it in the repository's **Settings → Secrets and variables → Actions**);
-- `id-token: write` lets npm attach provenance attestations to the published package;
+- `npm publish --provenance` (with `id-token: write`) attaches provenance attestations to the published package;
 - no npm token is stored in the repository files.
 
 Trusted Publishing (OIDC, no long-lived token) is the planned next step and requires two-factor authentication to be configured on the npm account first.
