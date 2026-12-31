@@ -135,6 +135,16 @@ If you need recovery (restore a checkpoint, reconcile dependencies, quarantine a
 | Node (CLI) | 24.22.3 (Electron 44.11.5) and 26.14.0 | `>=24.9.0` |
 | OS | Windows 11 (ACL checks active) | Linux/macOS: all checks except the Windows-only ones |
 
+## Publishing
+
+Releases are published to npm by GitHub Actions using **npm Trusted Publishing (OIDC)** — no long-lived npm tokens are stored in this repository:
+
+- pushing a `v*` tag runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml): tests first, then `npm publish --access public` with `id-token: write`;
+- npm automatically attaches provenance attestations to the published package;
+- the trusted publisher is bound to the repository `Aleks-god/dsh-host-doctor` and the workflow file `publish.yml`.
+
+To cut a release: bump `version` in `package.json` and `src/version.js`, update `CHANGELOG.md`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z` (optionally create a GitHub Release for that tag).
+
 ## Development
 
 No build step and no runtime dependencies; tests use the built-in `node:test`.

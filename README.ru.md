@@ -101,6 +101,16 @@ npx dsh-host-doctor --sections host,profile,compatibility
 | Node (CLI) | 24.22.3 (Electron 44.11.5) и 26.14.0 | `>=24.9.0` |
 | ОС | Windows 11 (ACL-проверки активны) | Linux/macOS: все проверки, кроме Windows-специфичных |
 
+## Публикация
+
+Релизы публикуются в npm через GitHub Actions с **npm Trusted Publishing (OIDC)** — долгоживущие npm-токены в репозитории не хранятся:
+
+- пуш тега `v*` запускает [`.github/workflows/publish.yml`](.github/workflows/publish.yml): сначала тесты, затем `npm publish --access public` с `id-token: write`;
+- npm автоматически прикрепляет provenance-аттестации к опубликованному пакету;
+- trusted publisher привязан к репозиторию `Aleks-god/dsh-host-doctor` и файлу workflow `publish.yml`.
+
+Как выпустить релиз: подними `version` в `package.json` и `src/version.js`, обнови `CHANGELOG.md`, закоммить, затем `git tag vX.Y.Z && git push origin vX.Y.Z` (по желанию — создай GitHub Release для тега).
+
 ## Разработка
 
 Сборки нет, зависимостей нет; тесты на встроенном `node:test`.

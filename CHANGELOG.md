@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-31
+
+### Added
+
+- GitHub Actions publish workflow (`.github/workflows/publish.yml`): pushing a `v*` tag runs the tests and publishes the package with npm Trusted Publishing (OIDC, `id-token: write`), so no long-lived npm tokens are stored in the repository. npm attaches provenance attestations automatically.
+
+### Changed
+
+- Version bump only; no functional or API changes since 0.1.0.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added
