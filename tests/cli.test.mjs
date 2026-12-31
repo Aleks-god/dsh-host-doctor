@@ -233,3 +233,82 @@ test('--baseline reports what changed since a previous JSON report', () => {
     fx.cleanup();
   }
 });
+
+test('--repair previews safe fixes; --apply fixes, backs up and verifies', () => {
+  const help = runCli(['--help']);
+  for (const flag of ['--repair', '--apply', '--only <ids>']) assert.ok(help.stdout.includes(flag), `help documents ${flag}`);
+  const fx = createHealthyFixture();
+  try {
+    const manifestPath = path.join(fx.profileDir, 'package.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest.dsh.profile.bundles = ['good-plugin', 'good-plugin', 'local-plugin', 'ghost-bundle', 42];
+    fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    fs.writeFileSync(path.join(fx.profileDir, 'compatibility.json'), JSON.stringify({
+      'good-plugin@1.0.0': ['0.4.0-rc.1'],
+      'ghost-bundle@9.9.9': ['0.4.0-rc.1'],
+    }, null, 2));
+    const tmpFile = path.join(fx.home, 'sessions', '--project--', 'session-0001', 'part.tmp');
+    fs.writeFileSync(tmpFile, 'partial');
+    const manifestBefore = fs.readFileSync(manifestPath, 'utf8');
+
+    const plan = runCli([...fixtureArgs(fx), '--repair', '--json'], { cwd: fx.workspace });
+    assert.equal(plan.status, 0, plan.stderr);
+    const planResult = JSON.parse(plan.stdout);
+    assert.equal(planResult.repairs.mode, 'plan');
+    assert.deepEqual(planResult.repairs.plan.map((action) => action.id), [
+      'bundles.dedupe',
+      'bundles.remove-nonstring',
+      'bundles.remove-unknown',
+      'exemptions.remove-stale',
+      'sessions.quarantine-tmp',
+    ]);
+    assert.equal(fs.readFileSync(manifestPath, 'utf8'), manifestBefore, 'plan changes nothing');
+    assert.equal(fs.existsSync(tmpFile), true);
+    assert.equal(fs.existsSync(path.join(fx.home, 'doctor-backups')), false);
+
+    const planText = runCli([...fixtureArgs(fx), '--repair', '--no-color'], { cwd: fx.workspace });
+    assert.equal(planText.status, 0, planText.stderr);
+    assert.match(planText.stdout, /Repair plan: 5 actions available/);
+    assert.match(planText.stdout, /bundles\.remove-unknown — Remove unknown bundle entries \(1\): ghost-bundle/);
+    assert.equal(fs.readFileSync(manifestPath, 'utf8'), manifestBefore, 'plan text changes nothing');
+
+    const only = runCli([...fixtureArgs(fx), '--apply', '--only', 'bundles.dedupe,ghost.id', '--json'], { cwd: fx.workspace });
+    assert.equal(only.status, 0, only.stderr);
+    const onlyResult = JSON.parse(only.stdout);
+    assert.equal(onlyResult.repairs.mode, 'apply');
+    assert.deepEqual(onlyResult.repairs.execution.results.map((row) => row.id), ['bundles.dedupe']);
+    assert.deepEqual(onlyResult.repairs.notApplicable, ['ghost.id']);
+    assert.equal(fs.existsSync(tmpFile), true, 'unselected quarantine did not run');
+    assert.ok(onlyResult.summary.warn > 0, 'other findings remain');
+
+    const applied = runCli([...fixtureArgs(fx), '--apply', '--json'], { cwd: fx.workspace });
+    assert.equal(applied.status, 0, applied.stderr);
+    const appliedResult = JSON.parse(applied.stdout);
+    assert.equal(appliedResult.ok, true);
+    assert.equal(appliedResult.summary.warn, 0);
+    assert.equal(appliedResult.summary.fail, 0);
+    assert.equal(appliedResult.repairs.verification.ok, true);
+    const ids = appliedResult.repairs.execution.results.map((row) => row.id);
+    assert.deepEqual(ids, ['bundles.remove-nonstring', 'bundles.remove-unknown', 'exemptions.remove-stale', 'sessions.quarantine-tmp']);
+    const afterManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.deepEqual(afterManifest.dsh.profile.bundles, ['good-plugin', 'local-plugin']);
+    assert.equal(fs.existsSync(tmpFile), false);
+    assert.equal(fs.existsSync(path.join(appliedResult.repairs.execution.backupRoot, 'profiles', 'desktop', 'package.json')), true);
+    assert.equal(fs.existsSync(path.join(appliedResult.repairs.execution.quarantineRoot, 'sessions', '--project--', 'session-0001', 'part.tmp')), true);
+
+    const text = runCli([...fixtureArgs(fx), '--apply', '--no-color'], { cwd: fx.workspace });
+    assert.equal(text.status, 0, text.stderr);
+    assert.match(text.stdout, /Repair: 0 applied, 0 already clean, 0 failed/);
+    assert.match(text.stdout, /RESULT: OK/);
+
+    const badOnly = runCli([...fixtureArgs(fx), '--only', 'bundles.dedupe'], { cwd: fx.workspace });
+    assert.equal(badOnly.status, 2);
+    assert.match(badOnly.stderr, /--only requires --repair or --apply/);
+
+    const missingBaseline = runCli([...fixtureArgs(fx), '--apply', '--baseline', path.join(fx.root, 'missing.json')], { cwd: fx.workspace });
+    assert.equal(missingBaseline.status, 2);
+    assert.match(missingBaseline.stderr, /cannot read baseline report/);
+  } finally {
+    fx.cleanup();
+  }
+});

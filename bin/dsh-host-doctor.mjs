@@ -4,7 +4,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runDoctor, DoctorUsageError } from '../src/core/run.js';
+import { DoctorUsageError } from '../src/core/run.js';
+import { runDoctorWithRepair } from '../src/core/repair.js';
 import { formatText, formatJson, formatMarkdown, exitCodeOf } from '../src/core/report.js';
 import { ALL_SECTIONS } from '../src/core/sections.js';
 import { defaultDesktopInstallDir, findElectronExecutable } from '../src/core/evaluator.js';
@@ -14,9 +15,10 @@ const FORMATS = ['text', 'json', 'markdown'];
 
 const HELP = `Usage: dsh-host-doctor [options]
 
-Read-only host and environment diagnostics for DeepSeek Harness (DSH).
-No DSH file is modified, no network request is made, and only the report is
-printed to stdout.
+Host and environment diagnostics for DeepSeek Harness (DSH), read-only by default.
+No DSH file is modified and no network request is made unless --apply (or
+--repair ... --apply) is given: then only the safe repairs listed in the plan
+are applied, after JSON backups are written, and the result is re-checked.
 
 Options:
   --profile <name|path>     Profile name under <home>/profiles or a profile directory
@@ -31,20 +33,26 @@ Options:
   --brief                   Show only warnings and failures (text and markdown)
   --redact                  Replace local paths and user names with placeholders (<home>, <workspace>, ...)
   --baseline <file>         Compare with a previous --json report and list what changed
+  --repair                  Show the repair plan for safe automatic fixes (changes nothing)
+  --apply                   Apply the repair plan, verify the result and re-check (implies repair)
+  --only <ids>              With --repair/--apply: limit actions to comma-separated repair ids
   --strict                  Exit with 1 when warnings are present
   --no-color                Disable ANSI colors
   --version                 Print the version
   --help                    Show this help
 
 Exit codes: 0 healthy (or warnings without --strict), 1 failures found (or warnings with --strict), 2 usage/internal error.
+With --apply the exit code reflects the state after the repairs and the verification run.
 
 Examples:
   dsh-host-doctor --brief
   dsh-host-doctor --format markdown --redact > doctor.md
   dsh-host-doctor --json > before.json
-  dsh-host-doctor --baseline before.json --brief`;
+  dsh-host-doctor --baseline before.json --brief
+  dsh-host-doctor --repair
+  dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale`;
 
-const VALUE_OPTIONS = new Set(['--profile', '--home', '--workspace', '--install-dir', '--runtime-version', '--sections', '--format', '--baseline']);
+const VALUE_OPTIONS = new Set(['--profile', '--home', '--workspace', '--install-dir', '--runtime-version', '--sections', '--format', '--baseline', '--only']);
 
 function parseArgs(argv) {
   const options = { color: true };
@@ -62,6 +70,8 @@ function parseArgs(argv) {
     if (arg === '--markdown') { options.markdown = true; continue; }
     if (arg === '--brief') { options.brief = true; continue; }
     if (arg === '--redact') { options.redact = true; continue; }
+    if (arg === '--repair') { options.repair = true; continue; }
+    if (arg === '--apply') { options.apply = true; continue; }
     if (arg === '--strict') { options.strict = true; continue; }
     if (arg === '--no-color') { options.color = false; continue; }
     if (VALUE_OPTIONS.has(arg)) {
@@ -129,8 +139,15 @@ async function main() {
       return 2;
     }
   }
+  let repair;
+  if (options.apply) repair = { mode: 'apply', only: options.only };
+  else if (options.repair) repair = { mode: 'plan', only: options.only };
+  else if (options.only !== undefined) {
+    process.stderr.write('--only requires --repair or --apply\n');
+    return 2;
+  }
   try {
-    const result = await runDoctor({
+    const result = await runDoctorWithRepair({
       home: options.home,
       profile: options.profile,
       workspace: options.workspace,
@@ -141,6 +158,7 @@ async function main() {
       strict: Boolean(options.strict),
       redact: Boolean(options.redact),
       baseline,
+      repair,
     });
     const color = format === 'text' && options.color && process.stdout.isTTY && !process.env.NO_COLOR;
     let text;

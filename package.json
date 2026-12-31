@@ -1,7 +1,7 @@
 {
   "name": "dsh-host-doctor",
-  "version": "0.3.0",
-  "description": "Read-only host and environment diagnostics for DeepSeek Harness (DSH): profile, dependencies, bundle manifests, plugin compatibility, live plugin rows, Windows ACL, disk and sessions. A DSH 0.4 host plugin with the /doctor command, the dsh_doctor agent tool and a zero-dependency CLI with JSON, Markdown, redaction and baseline comparison.",
+  "version": "0.4.0",
+  "description": "Host and environment diagnostics for DeepSeek Harness (DSH) with opt-in safe repair: profile, dependencies, bundle manifests, plugin compatibility, live plugin rows, Windows ACL, disk and sessions. Read-only by default; --repair previews safe fixes and --apply performs them with JSON backups, quarantine and verification. A DSH 0.4 host plugin with /doctor, the dsh_doctor agent tool and a zero-dependency CLI with JSON, Markdown, redaction and baseline comparison.",
   "license": "MIT",
   "repository": {
     "type": "git",

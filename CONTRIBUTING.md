@@ -26,6 +26,8 @@ Requirements: Node `>=24.9`.
 | `src/core/report.js` | Text, JSON and Markdown rendering, `--brief`, exit codes |
 | `src/core/redact.js` | `--redact` path and user-name masking |
 | `src/core/compare.js` | `--baseline` report comparison |
+| `src/core/repair.js` | Repair planning, applying, backups, quarantine, verification |
+| `src/core/bundles.js`, `src/core/sessions-scan.js` | Shared analyzer helpers used by checks and repairs |
 | `tests/` | Unit, fixture and CLI tests |
 
 ## Adding a check
@@ -35,6 +37,13 @@ Requirements: Node `>=24.9`.
 3. Give the check a stable `id` (`section.something`); add tests in `tests/` using `createHealthyFixture`/`createFixture` from `tests/helpers.mjs`.
 4. Do not leak credentials or session contents in `message` or `hint`.
 5. Update the "What it checks" table in all three README files (English, Russian, Chinese) and add a CHANGELOG entry.
+
+## Adding a repair
+
+1. Add the action in `planRepairs()` in `src/core/repair.js` and register its stable id (`<area>.<verb>`) in `REPAIR_IDS`.
+2. Repairs must be curated, minimal and reversible: back up every edited file with `ctx.backupFile()` before writing, use `ctx.writeJson()` (atomic), and move session files with `ctx.moveToQuarantine()` instead of deleting them. Never install packages, touch the network, edit plugin code, change ACLs, read credentials/session contents or write outside the DSH home.
+3. Make the action re-read the current file and return `{ changed: false, reason }` when there is nothing left to do, so several actions can safely touch one file and a second run is a no-op.
+4. Add tests in `tests/repair.test.mjs` (plan without side effects, apply with backups, partial selection with `only`, remaining problems) and update the Repair tables in all three README files, `SECURITY.md` and `CHANGELOG.md`.
 
 ## Verifying the plugin inside DSH
 

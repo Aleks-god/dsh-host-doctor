@@ -64,3 +64,14 @@ npx dsh-host-doctor --baseline before.json --brief   # ... and list what changed
 ```
 
 `--redact` replaces the DSH home, profile, workspace and installation paths with `<home>`, `<profile>`, `<workspace>` and `<install>`, and masks the user name in other home-directory paths (`C:\Users\<user>\...`, `/home/<user>/...`). It is best-effort string rewriting on the printed report: package names, check ids and diagnostics remain visible, so review the output once before posting it. The Markdown output is GitHub-flavoured, so it renders as-is in issues and discussions.
+
+## Repairing common findings
+
+Diagnosis never changes anything. Preview the safe automatic repairs, then apply them:
+
+```bash
+npx dsh-host-doctor --repair    # plan only
+npx dsh-host-doctor --apply     # apply, then re-check
+```
+
+The repair ids map to findings on this page: `bundles.dedupe`, `bundles.remove-nonstring`, `bundles.remove-unknown` and `bundles.disable-broken` fix `profile.bundles` / `profile.bundle.<name>` findings; `exemptions.fix-malformed`, `exemptions.remove-stale` and `exemptions.reset` fix `profile.compatibility`; `sessions.quarantine-tmp` and `sessions.quarantine-empty` address `sessions.tmp` / `sessions.empty`. Edited files are backed up under `<home>/doctor-backups/<stamp>/`; moved session files go to `<home>/doctor-quarantine/<stamp>/`. `--apply` finishes with a fresh diagnostic run, and its exit code reflects the final state. Findings with no automatic repair (missing dependencies, version drift, lockfile, Windows ACL, YAML syntax, corrupt profile manifest) still need the manual step from the table above. Inside DSH use `/doctor repair` and `/doctor apply [ids...]`; the `dsh_doctor` tool accepts `repair` and `repairIds`.

@@ -1,37 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { satisfies } from '../semver.js';
-
-const PACKAGE_NAME_RE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i;
-
-/** Walk up from the DSH installation looking for a sibling node_modules package. */
-function findInstallPackage(installDir, name) {
-  if (!installDir || !PACKAGE_NAME_RE.test(name)) return null;
-  let dir = path.resolve(installDir);
-  for (let depth = 0; depth < 6; depth += 1) {
-    const candidate = path.join(dir, 'node_modules', ...name.split('/'));
-    if (fs.existsSync(path.join(candidate, 'package.json'))) return candidate;
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
-}
-
-/** Normalise `dsh.bundle.patch` (string or array) to a list of relative paths. */
-function patchEntries(bundle) {
-  if (!bundle || typeof bundle !== 'object') return null;
-  const raw = bundle.patch;
-  if (raw === undefined) return { entries: [], invalid: [] };
-  const list = Array.isArray(raw) ? raw : [raw];
-  const entries = [];
-  const invalid = [];
-  for (const item of list) {
-    if (typeof item === 'string' && item.trim() !== '') entries.push(item);
-    else invalid.push(item);
-  }
-  return { entries, invalid };
-}
+import { findInstallPackage, analyzeBundle } from '../bundles.js';
 
 /** Section `profile`: manifest, dependencies, bundle manifests, patch file, lockfile, exemptions. */
 export function profileChecks(state) {
@@ -148,30 +118,29 @@ export function profileChecks(state) {
 
     // Bundle manifest health: a declared patch file that is missing breaks the
     // bundle; an enabled bundle without dsh.bundle is not a bundle at all.
-    const bundle = pkg.manifest.dsh && typeof pkg.manifest.dsh === 'object' ? pkg.manifest.dsh.bundle : undefined;
-    if (bundle !== undefined) {
-      const parsed = patchEntries(bundle);
-      if (!parsed) {
+    const bundleInfo = analyzeBundle(pkg);
+    if (bundleInfo.hasBundle) {
+      if (bundleInfo.malformed) {
         warnings.push(pkg.name);
         out.push({
           id: `profile.bundle.${pkg.name}`,
           status: 'WARN',
           title: 'Bundle manifest',
-          message: `${pkg.name}: dsh.bundle is not an object`,
+          message: `${pkg.name}: ${bundleInfo.malformed}`,
           hint: 'Reinstall or update this plugin; dsh.bundle must be an object with a patch path.',
         });
       } else {
-        if (parsed.invalid.length > 0) {
+        if (bundleInfo.invalidEntries.length > 0) {
           warnings.push(pkg.name);
           out.push({
             id: `profile.bundle.${pkg.name}`,
             status: 'WARN',
             title: 'Bundle manifest',
-            message: `${pkg.name}: dsh.bundle.patch contains ${parsed.invalid.length} non-string or empty entr${parsed.invalid.length === 1 ? 'y' : 'ies'}`,
+            message: `${pkg.name}: dsh.bundle.patch contains ${bundleInfo.invalidEntries.length} non-string or empty entr${bundleInfo.invalidEntries.length === 1 ? 'y' : 'ies'}`,
             hint: 'Reinstall or update this plugin; dsh.bundle.patch must be a path or an array of paths.',
           });
         }
-        const missing = parsed.entries.filter((rel) => !fs.existsSync(path.resolve(pkg.dir, rel)));
+        const missing = bundleInfo.missingFiles;
         if (missing.length > 0) {
           const enabled = enabledBundles.has(pkg.name);
           failures.push(pkg.name);

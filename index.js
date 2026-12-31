@@ -2,7 +2,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runDoctor, DoctorUsageError } from './src/core/run.js';
+import { DoctorUsageError } from './src/core/run.js';
+import { runDoctorWithRepair } from './src/core/repair.js';
 import { formatText, exitCodeOf } from './src/core/report.js';
 import { ALL_SECTIONS } from './src/core/sections.js';
 import { errorMessage } from './src/core/util.js';
@@ -67,9 +68,9 @@ async function resolveWorkspace(ctx, requested, agent, signal) {
   return process.cwd();
 }
 
-async function diagnose(ctx, { workspace, sections, agent, signal, explicitWorkspace, redact }) {
+async function diagnose(ctx, { workspace, sections, agent, signal, explicitWorkspace, redact, repair }) {
   const profileContext = ctx.get('profileContext');
-  return runDoctor({
+  return runDoctorWithRepair({
     workspace,
     workspaceExplicit: explicitWorkspace,
     sections,
@@ -78,6 +79,7 @@ async function diagnose(ctx, { workspace, sections, agent, signal, explicitWorks
     runtimeVersion: profileContext && profileContext.runtimeVersion ? profileContext.runtimeVersion : undefined,
     signal,
     redact: Boolean(redact),
+    repair,
   });
 }
 
@@ -96,12 +98,14 @@ const SUMMARY_SCHEMA = {
 export function apply(ctx) {
   ctx.tools.register(defineTool({
     name: 'dsh_doctor',
-    description: 'Run read-only host diagnostics for DeepSeek Harness: runtime and Node versions, profile manifest and dependencies, plugin compatibility with the running DSH, bundle manifests, live plugin row phases, Windows ACL and path checks, disk space and session storage. Returns a readable report with a pass/warn/fail summary. Use when DSH misbehaves, a plugin does not load, or after upgrading DSH.',
+    description: 'Run host diagnostics for DeepSeek Harness: runtime and Node versions, profile manifest and dependencies, plugin compatibility with the running DSH, bundle manifests, live plugin row phases, Windows ACL and path checks, disk space and session storage. Diagnosis is read-only by default and returns a readable report with a pass/warn/fail summary. Use when DSH misbehaves, a plugin does not load, or after upgrading DSH. repair="plan" previews safe automatic fixes without changing anything; repair="apply" performs them (edits the profile package.json/compatibility.json with JSON backups, moves leftover session temp files to a quarantine folder) and re-runs the diagnostics — use apply only when the user explicitly asks to repair.',
     parameters: {
       workspace: { type: 'string', description: 'Directory to inspect as the workspace; defaults to the session working directory.' },
       sections: { type: 'array', items: { type: 'string' }, description: `Optional section ids to limit the report: ${ALL_SECTIONS.join(', ')}.` },
       brief: { type: 'boolean', description: 'Return only warnings and failures (plus the summary). Useful for long reports.' },
       redact: { type: 'boolean', description: 'Mask local paths and user names with placeholders (<home>, <workspace>, ...) before returning the report.' },
+      repair: { type: 'string', description: 'Optional repair mode: "plan" previews safe automatic fixes without changing anything; "apply" performs them with backups and re-checks. Use "apply" only on an explicit user request.' },
+      repairIds: { type: 'array', items: { type: 'string' }, description: 'Optional repair ids to limit a plan/apply (for example bundles.dedupe, exemptions.remove-stale, sessions.quarantine-tmp).' },
     },
     output: {
       schema: {
@@ -126,6 +130,9 @@ export function apply(ctx) {
         signal: exec.signal,
         explicitWorkspace: Boolean(requested),
         redact: args.redact,
+        repair: typeof args.repair === 'string' && args.repair.trim()
+          ? { mode: args.repair.trim().toLowerCase(), only: args.repairIds }
+          : undefined,
       });
       return {
         ok: result.ok,
@@ -139,31 +146,37 @@ export function apply(ctx) {
   ctx.commands.register({
     definitionId: 'dsh-host-doctor',
     name: 'doctor',
-    description: 'Diagnose the DeepSeek Harness host environment (read-only)',
-    input: { hint: '[sections...] [brief] [redact]' },
+    description: 'Diagnose the DeepSeek Harness host environment (read-only by default; repair with repair/apply)',
+    input: { hint: '[sections...] [brief] [redact] [repair|apply [ids...]]' },
     async handler(invocation) {
       try {
         const raw = String(invocation.rawInput || '').trim();
         if (raw === 'help' || raw === '--help') {
-          return { kind: 'success', text: `Usage: /doctor [sections...] [brief] [redact] — run read-only host diagnostics for this DSH environment. Sections: ${ALL_SECTIONS.join(', ')}. brief shows only warnings and failures; redact masks local paths and user names.` };
+          return { kind: 'success', text: `Usage: /doctor [sections...] [brief] [redact] [repair [ids...] | apply [ids...]] — run host diagnostics for this DSH environment. Sections: ${ALL_SECTIONS.join(', ')}. brief shows only warnings and failures; redact masks local paths and user names; repair previews safe automatic fixes without changing anything; apply performs them with backups and re-checks (ids such as bundles.dedupe select actions). Without repair/apply nothing is modified.` };
         }
         const tokens = raw ? raw.split(/[\s,]+/).filter(Boolean) : [];
         let brief = false;
         let redact = false;
+        let repairMode = null;
+        const repairIds = [];
         const sectionTokens = [];
         for (const token of tokens) {
           const lower = token.toLowerCase();
           if (lower === 'brief' || lower === '--brief' || lower === 'problems') brief = true;
           else if (lower === 'redact' || lower === '--redact') redact = true;
+          else if (lower === 'repair' || lower === '--repair') repairMode = repairMode || 'plan';
+          else if (lower === 'apply' || lower === '--apply') repairMode = 'apply';
+          else if (repairMode && token.includes('.')) repairIds.push(token);
           else sectionTokens.push(token);
         }
         const sections = sectionTokens.length > 0 ? sectionTokens : undefined;
         const workspace = await resolveWorkspace(ctx, null, invocation.agent, undefined);
-        const result = await diagnose(ctx, { workspace, sections, agent: invocation.agent, explicitWorkspace: false, redact });
+        const repair = repairMode ? { mode: repairMode, only: repairIds } : undefined;
+        const result = await diagnose(ctx, { workspace, sections, agent: invocation.agent, explicitWorkspace: false, redact, repair });
         return { kind: result.summary.fail > 0 ? 'error' : 'success', text: formatText(result, { color: false, brief }) };
       } catch (error) {
         if (error instanceof DoctorUsageError) {
-          return { kind: 'error', text: `${error.message}\nUsage: /doctor [sections...] [brief] [redact] — sections: ${ALL_SECTIONS.join(', ')}` };
+          return { kind: 'error', text: `${error.message}\nUsage: /doctor [sections...] [brief] [redact] [repair [ids...] | apply [ids...]] — sections: ${ALL_SECTIONS.join(', ')}` };
         }
         return { kind: 'error', text: `DSH Host Doctor failed: ${errorMessage(error)}` };
       }

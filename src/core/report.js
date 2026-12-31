@@ -19,6 +19,51 @@ function isProblem(check) {
   return check.status === 'WARN' || check.status === 'FAIL';
 }
 
+function repairPlanLines(repairs, { maxItems = 8 } = {}) {
+  const lines = [];
+  const plan = Array.isArray(repairs.plan) ? repairs.plan : [];
+  const list = (items) => {
+    const shown = items.slice(0, maxItems).join(', ');
+    return items.length > maxItems ? `${shown}, … (+${items.length - maxItems} more)` : shown;
+  };
+  if (repairs.mode === 'plan') {
+    if (plan.length === 0) {
+      lines.push('Repair plan: no safe automatic repairs are needed.');
+    } else {
+      lines.push(`Repair plan: ${plan.length} action${plan.length === 1 ? '' : 's'} available (preview only — nothing was changed; add --apply to fix):`);
+      for (const item of plan) lines.push(`  - ${item.id} — ${item.title} (${item.count}): ${list(item.items)}`);
+      lines.push('    backups are written before any edit; --only <ids> selects actions');
+    }
+  } else if (repairs.mode === 'apply') {
+    const execution = repairs.execution || {};
+    const results = Array.isArray(execution.results) ? execution.results : [];
+    const applied = results.filter((row) => row.status === 'applied').length;
+    const unchanged = results.filter((row) => row.status === 'unchanged').length;
+    const failed = results.filter((row) => row.status === 'error').length;
+    lines.push(`Repair: ${applied} applied, ${unchanged} already clean, ${failed} failed`);
+    for (const row of results) {
+      const detail = row.status === 'applied'
+        ? ` (${row.count})${row.error ? ` — ${row.error}` : ''}`
+        : ` — ${row.error || row.reason || row.status}`;
+      lines.push(`  [${row.status}] ${row.id} — ${row.title}${detail}`);
+    }
+    if (execution.backupRoot) lines.push(`  backups: ${execution.backupRoot} (${(execution.backups || []).length} file(s))`);
+    if (execution.quarantineRoot) lines.push(`  quarantined: ${(execution.quarantined || []).length} file(s) in ${execution.quarantineRoot}`);
+    const verification = repairs.verification;
+    if (verification) {
+      const summary = verification.summary || {};
+      lines.push(`  verified: ${summary.pass} pass, ${summary.warn} warn, ${summary.fail} fail, ${summary.info} info — ${verification.ok ? 'RESULT: OK' : 'RESULT: PROBLEMS'}`);
+      if (Array.isArray(verification.remainingProblems) && verification.remainingProblems.length > 0) {
+        lines.push(`  remaining problems: ${verification.remainingProblems.map((problem) => `${problem.id} (${problem.status})`).join(', ')}`);
+      }
+    }
+  }
+  if (Array.isArray(repairs.notApplicable) && repairs.notApplicable.length > 0) {
+    lines.push(`  requested repair ids with no applicable action: ${repairs.notApplicable.join(', ')}`);
+  }
+  return lines;
+}
+
 function headerLines(result) {
   const env = result.environment || {};
   const profile = env.profile || {};
@@ -44,6 +89,7 @@ export function formatText(result, { color = false, brief = false } = {}) {
   const lines = headerLines(result);
   lines[0] = paint(lines[0], COLORS.DIM, color);
   if (result.changes) lines.push('', formatChangesText(result.changes));
+  if (result.repairs) lines.push('', ...repairPlanLines(result.repairs));
   lines.push('');
   const checks = result.checks || [];
   const visible = brief ? checks.filter(isProblem) : checks;
@@ -98,6 +144,46 @@ function markdownCheck(check) {
   return lines;
 }
 
+function renderRepairsMarkdown(repairs) {
+  const lines = [];
+  const plan = Array.isArray(repairs.plan) ? repairs.plan : [];
+  if (repairs.mode === 'plan') {
+    lines.push('## Repair plan', '');
+    if (plan.length === 0) {
+      lines.push('No safe automatic repairs are needed.', '');
+    } else {
+      lines.push(`Preview only — nothing was changed. ${plan.length} action${plan.length === 1 ? '' : 's'} available (run with \`--apply\` to fix; backups are written first):`, '');
+      for (const item of plan) lines.push(`- \`${item.id}\` — ${md(item.title)} (${item.count}): ${md(item.items.join(', '))}`);
+      lines.push('');
+    }
+  } else if (repairs.mode === 'apply') {
+    lines.push('## Repair results', '');
+    const execution = repairs.execution || {};
+    const results = Array.isArray(execution.results) ? execution.results : [];
+    for (const row of results) {
+      const detail = row.status === 'applied'
+        ? `(${row.count})${row.error ? ` — ${md(row.error)}` : ''}`
+        : `— ${md(row.error || row.reason || row.status)}`;
+      lines.push(`- **[${row.status}]** \`${row.id}\` — ${md(row.title)} ${detail}`);
+    }
+    if (execution.backupRoot) lines.push(`- **Backups:** \`${execution.backupRoot}\` (${(execution.backups || []).length} file(s))`);
+    if (execution.quarantineRoot) lines.push(`- **Quarantined:** ${(execution.quarantined || []).length} file(s) in \`${execution.quarantineRoot}\``);
+    const verification = repairs.verification;
+    if (verification) {
+      const summary = verification.summary || {};
+      lines.push(`- **Verification:** ${verification.ok ? 'OK' : 'PROBLEMS'} — ${summary.fail} fail, ${summary.warn} warn, ${summary.pass} pass, ${summary.info} info`);
+      if (Array.isArray(verification.remainingProblems) && verification.remainingProblems.length > 0) {
+        lines.push(`- **Remaining problems:** ${verification.remainingProblems.map((problem) => `\`${problem.id}\` (${problem.status})`).join(', ')}`);
+      }
+    }
+    lines.push('');
+  }
+  if (Array.isArray(repairs.notApplicable) && repairs.notApplicable.length > 0) {
+    lines.push(`Requested repair ids with no applicable action: ${repairs.notApplicable.map((id) => `\`${id}\``).join(', ')}`, '');
+  }
+  return lines;
+}
+
 /** Render the report as GitHub-flavoured Markdown, ready to paste into an issue or discussion. */
 export function formatMarkdown(result, { brief = false } = {}) {
   const env = result.environment || {};
@@ -122,6 +208,7 @@ export function formatMarkdown(result, { brief = false } = {}) {
   if (env.workspace) lines.push(`- **Workspace:** \`${env.workspace}\``);
   lines.push('');
   if (result.changes) lines.push(...renderChangesMarkdown(result.changes));
+  if (result.repairs) lines.push(...renderRepairsMarkdown(result.repairs));
   const checks = result.checks || [];
   if (brief) {
     lines.push('## Problems', '');

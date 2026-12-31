@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-31
+
+### Added
+
+- Opt-in repair engine: `--repair` prints a repair plan without changing anything, `--apply` performs the planned safe repairs, verifies the result with a fresh diagnostic run and re-checks the exit code, and `--only <ids>` limits the action set. JSON output gains a `repairs` block (`mode`, `plan`, `notApplicable`, `execution`, `verification`); text and Markdown render a repair block.
+- Repair actions:
+  - `bundles.dedupe`, `bundles.remove-nonstring` — clean `dsh.profile.bundles`;
+  - `bundles.disable-broken` — removes enabled bundle entries whose package is missing, has no `dsh.bundle` manifest or lacks a patch file (the dependency stays declared);
+  - `bundles.remove-unknown` — removes enabled bundle names that neither the profile nor the DSH installation provides;
+  - `exemptions.fix-malformed`, `exemptions.remove-stale`, `exemptions.reset` — repair `compatibility.json`;
+  - `sessions.quarantine-tmp`, `sessions.quarantine-empty` — move leftover `*.tmp` and zero-byte `*.jsonl.zstd` files out of the session store.
+- Safety: files edited by a repair are copied to `<home>/doctor-backups/<stamp>/<relative path>` first; session files are moved to `<home>/doctor-quarantine/<stamp>/` instead of being deleted; JSON writes are atomic; only files under the DSH home are touched.
+- Inside DSH: `/doctor repair [ids...]` previews the plan and `/doctor apply [ids...]` applies it; the `dsh_doctor` tool gains `repair: "plan" | "apply"` and `repairIds`.
+- Shared helpers `src/core/bundles.js` and `src/core/sessions-scan.js`; repair tests in `tests/repair.test.mjs`.
+
+### Changed
+
+- The read-only promise is refined: diagnosis is read-only by default; repair runs only when explicitly requested. README (en/ru/zh), SECURITY, locale descriptions and the issue template now document the repair contract.
+- With `--apply`, the report, exit code and `--baseline` comparison describe the post-repair state.
+
+### Fixed
+
+- Nothing functional beyond the repair engine; the 0.3.0 diagnostics remain unchanged.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

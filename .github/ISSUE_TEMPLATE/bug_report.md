@@ -29,3 +29,5 @@ npx dsh-host-doctor --json --redact
 `--redact` replaces the DSH home, profile, workspace and installation paths with placeholders and masks your user name in other home-directory paths. Package names, check ids and diagnostics stay visible — review the report once before posting it.
 
 Inside DSH you can also run `/doctor brief redact` and paste the result.
+
+If the problem is about a repair (`--repair`/`--apply`, `/doctor repair`, `/doctor apply`), include the repair plan/result block and, if possible, the JSON `repairs` object — the backup and quarantine roots are useful, but do not attach the backup files themselves.

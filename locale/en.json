@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Host Doctor",
-    "description": "Read-only host and environment diagnostics for DeepSeek Harness. Checks the DSH and Node runtime, profile manifest and dependencies, plugin compatibility with the running DSH, live plugin row phases, Windows ACL and path pitfalls, disk space and session storage. Run /doctor in a chat, or use the dsh_doctor agent tool; dsh-host-doctor on the command line prints the same report with --json. It never modifies files and does not read credentials or session contents.",
+    "description": "Host and environment diagnostics for DeepSeek Harness: DSH and Node runtime, profile manifest and dependencies, bundle manifests, plugin compatibility with the running DSH, live plugin row phases, Windows ACL and path pitfalls, disk space and session storage. Run /doctor in a chat, or use the dsh_doctor agent tool; dsh-host-doctor on the command line prints the same report and supports --json, --markdown and --redact. Diagnosis is read-only; safe automatic repairs (clean bundle entries and compatibility exemptions, quarantine leftover session temp files) run only when explicitly requested with --repair/--apply or /doctor apply, with JSON backups. It does not read credentials or session contents.",
     "detail": "docs/DETAIL.md"
   }
 }

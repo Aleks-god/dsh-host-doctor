@@ -8,13 +8,13 @@
 
 [English](README.md) | [Русский](README.ru.md) | 中文
 
-**DeepSeek Harness（DSH）的只读主机与环境诊断。** 一份报告回答「DSH 或某个插件为什么不工作」：运行时版本、profile 依赖、插件兼容性、插件行的实时状态、Windows ACL 与路径陷阱、磁盘空间和会话存储。
+**DeepSeek Harness（DSH）的主机与环境诊断：默认只读，按显式请求安全修复。** 一份报告回答「DSH 或某个插件为什么不工作」：运行时版本、profile 依赖、插件兼容性、插件行的实时状态、Windows ACL 与路径陷阱、磁盘空间和会话存储。
 
-- **在 DSH 内**：`/doctor` 斜杠命令、`dsh_doctor` 代理工具、插件页元数据。
-- **命令行**：`npx dsh-host-doctor`，同一套引擎，支持 `--json` 与明确的退出码。
-- **只读设计**：不写任何文件、不发起网络请求、不读取凭据或会话内容。
+- **在 DSH 内**：`/doctor` 斜杠命令（`/doctor brief`、`/doctor redact`、`/doctor repair`）、`dsh_doctor` 代理工具、插件页元数据。
+- **命令行**：`npx dsh-host-doctor`，同一套引擎，输出文本、`--json` 或 `--markdown`，支持 `--brief`、`--redact`、`--baseline` 与明确的退出码。
+- **默认只读，按需修复**：诊断不写文件、不发起网络请求、不读取凭据或会话内容。`--repair` 预览安全自动修复；`--apply`（或 `/doctor apply`）在写入 JSON 备份后执行，并重新检查。
 
-> **名称说明。** npm 上的 [`dsh-doctor`](https://www.npmjs.com/package/dsh-doctor) 是另一个较旧的恢复工具（最后发布于 2026-08-15，只适配 DSH `0.1.0-rc.6`）。`dsh-host-doctor` 是原生支持 DSH 0.4 的只读诊断搭档：它报告问题并给出具体建议，但从不改写你的 profile、会话或检查点。
+> **名称说明。** npm 上的 [`dsh-doctor`](https://www.npmjs.com/package/dsh-doctor) 是另一个较旧的恢复工具（最后发布于 2026-08-15，只适配 DSH `0.1.0-rc.6`）。`dsh-host-doctor` 是原生支持 DSH 0.4 的诊断搭档：它报告问题并给出具体建议；默认从不改写你的 profile、会话或检查点，只有在你明确请求时才修复（带备份和隔离区）。
 
 ---
 
@@ -41,7 +41,9 @@ dsh plugin --profile web add link:/absolute/path/to/dsh-host-doctor
 | `/doctor host,profile` | 只输出列出的分区。 |
 | `/doctor brief` | 只显示警告和失败项以及汇总（`problems` 为别名）。 |
 | `/doctor redact` | 输出前用占位符遮盖本地路径和用户名。 |
-| `dsh_doctor` 工具 | 让代理运行同一份报告；可选参数 `workspace`、`sections`、`brief`、`redact`。返回报告文本以及 `ok`、`exitCode`、`summary`。 |
+| `/doctor repair [ids...]` | 预览安全自动修复，不做任何修改（见[修复](#按需修复选择加入)）。 |
+| `/doctor apply [ids...]` | 带备份应用修复并重新检查；`ids` 限定修复项。 |
+| `dsh_doctor` 工具 | 让代理运行同一份报告；可选参数 `workspace`、`sections`、`brief`、`redact`、`repair`（`"plan"` / `"apply"`）与 `repairIds`。返回报告文本以及 `ok`、`exitCode`、`summary`。代理只能在用户明确要求修复时使用 `apply`。 |
 | 插件页 | 显示本地化的标题、描述和插图（英文 / 俄文 / 中文）。 |
 
 插件通过 DSH 自己的 `pluginManager` 服务读取实时状态：启用但卡在 `pending` 的插件行（例如等待当前 DSH 版本已不再提供的服务）、`failed` 行及其诊断信息、缺失或损坏的 bundle，以及生效的精确版本豁免。
@@ -58,6 +60,9 @@ npx dsh-host-doctor --brief             # 只显示警告和失败项及汇总
 npx dsh-host-doctor --markdown --redact # 生成可粘贴到 issue 的安全报告
 npx dsh-host-doctor --json > before.json
 npx dsh-host-doctor --baseline before.json --brief
+npx dsh-host-doctor --repair                              # 预览安全自动修复
+npx dsh-host-doctor --apply                               # 执行修复并重新检查
+npx dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale
 ```
 
 | 选项 | 含义 |
@@ -74,11 +79,14 @@ npx dsh-host-doctor --baseline before.json --brief
 | `--brief` | 只显示警告和失败项（text 与 Markdown）；汇总仍统计全部检查 |
 | `--redact` | 将 DSH home / profile / workspace / 安装目录路径和用户名替换为占位符 |
 | `--baseline <file>` | 与此前的 `--json` 报告比较，列出已修复、新增、状态变化、新增和消失的检查 |
+| `--repair` | 显示安全自动修复计划（不做任何修改） |
+| `--apply` | 带备份应用修复计划，并用新一轮诊断验证（隐含 `--repair`） |
+| `--only <ids>` | 与 `--repair`/`--apply` 一起使用：只执行逗号分隔的修复 id |
 | `--strict` | 有警告时退出码为 1（JSON 的 `exitCode` 字段同样反映） |
 | `--no-color` | 关闭 ANSI 颜色 |
 | `--version`, `--help` | 版本 / 用法 |
 
-**退出码：** `0` — 没有失败（`--strict` 下警告也算失败）；`1` — 至少一个 FAIL（或 `--strict` 下存在 WARN）；`2` — 参数错误或内部错误。
+**退出码：** `0` — 没有失败（`--strict` 下警告也算失败）；`1` — 至少一个 FAIL（或 `--strict` 下存在 WARN）；`2` — 参数错误或内部错误。使用 `--apply` 时，报告、退出码与 `--baseline` 比较都描述修复和验证后的状态。
 
 **ASAR 说明。** 当 DSH Desktop 安装在 `app.asar` 内时，普通 Node 无法读取安装目录。CLI 会通过随附的 Electron 以 `ELECTRON_RUN_AS_NODE=1` 重新执行自身：它仍然是 Node 进程，但可以读取安装清单并调用官方的 `evaluatePluginCompatibility`。安装目录取自 `--install-dir`、`DSH_INSTALL_DIR`，或（Windows）默认用户目录 `%LOCALAPPDATA%\Programs\DeepSeek Harness`。若都不可用，则使用内置的范围求值器作为回退，并在报告中标注（`environment.evaluator: "fallback"`）。
 
@@ -90,6 +98,7 @@ npx dsh-host-doctor --baseline before.json --brief
 
 - 启用 `--redact` 时 `redacted: true`——`environment` 及所有检查消息中的本地路径被替换为 `<home>`、`<profile>`、`<workspace>`、`<install>` 或 `<user>`；
 - 启用 `--baseline` 时 `changes: { baseline, counts, fixed[], newProblems[], statusChanged[], added[], removed[] }`——变为问题的检查进入 `newProblems`，不再是问题的进入 `fixed`，仍是问题但严重程度变化（例如 `WARN → FAIL`）的进入 `statusChanged`。比较只使用检查 id 与状态，因此可跨机器、也可基于脱敏报告使用。
+- 使用 `--repair` 或 `--apply` 时 `repairs` — `{ mode: "plan" | "apply", requestedOnly, plan[], notApplicable[], execution?, verification? }`。`plan[]` 元素为 `{ id, title, target, reason, items[], count }`；`"apply"` 时 `execution` 列出每项结果（`status: "applied" | "unchanged" | "error"`）、`backupRoot`、`quarantineRoot`、`backups[]`、`quarantined[]`，`verification` 是修复后的汇总与 `remainingProblems[]`。使用 `--apply` 时顶层字段（`ok`、`exitCode`、`summary`、`checks`）描述修复后的状态。
 
 ## 检查内容
 
@@ -104,12 +113,45 @@ npx dsh-host-doctor --baseline before.json --brief
 
 常见问题的解读与下一步见 [docs/EXAMPLE-REPORT.md](docs/EXAMPLE-REPORT.md)。
 
+## 按需修复（选择加入）
+
+诊断从不修改任何东西。修复是单独且显式的模式：
+
+```bash
+npx dsh-host-doctor --repair       # 预览计划；不做任何修改
+npx dsh-host-doctor --apply        # 执行所有计划内修复并重新检查
+npx dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale
+```
+
+在 DSH 内用 `/doctor repair` 预览、`/doctor apply`（可带修复 id）执行；`dsh_doctor` 工具提供 `repair: "plan" | "apply"` 与 `repairIds`。只存在以下经过挑选的修复项：
+
+| 修复 id | 作用 |
+|---|---|
+| `bundles.dedupe` | 删除 `dsh.profile.bundles` 中的重复项 |
+| `bundles.remove-nonstring` | 删除 `dsh.profile.bundles` 中的非字符串项 |
+| `bundles.disable-broken` | 从启用 bundle 列表中移除损坏项（包缺失/不可读、没有 `dsh.bundle` 或缺少补丁文件）；`dependencies` 中声明的包保持不变 |
+| `bundles.remove-unknown` | 移除既不在 profile 依赖中、也不由 DSH 安装提供的启用 bundle 名称 |
+| `exemptions.fix-malformed` | 将 `compatibility.json` 的值规范为运行时版本字符串数组（丢弃非法值，删除没有有效版本的键） |
+| `exemptions.remove-stale` | 删除不匹配任何已安装包（`name@version`）的豁免键 |
+| `exemptions.reset` | 将无法读取的 `compatibility.json` 重置为 `{}`（原文件先备份） |
+| `sessions.quarantine-tmp` | 将残留的 `*.tmp` 文件从会话存储移到 `<home>/doctor-quarantine/<stamp>/` |
+| `sessions.quarantine-empty` | 将零字节的 `*.jsonl.zstd` 会话文件移到同一隔离区（可能是写入失败的残留） |
+
+安全规则：
+
+- 任何修改都需要 `--apply`；不带 `--apply` 的 `--repair` 只是预览，普通诊断保持只读。
+- 编辑 `package.json` 或 `compatibility.json` 之前，原文件会复制到 `<home>/doctor-backups/<stamp>/<相对 home 的路径>`；报告和 JSON 中列出备份根目录与文件。会话文件绝不删除——它们被移到 `<home>/doctor-quarantine/<stamp>/`（可移回）。不会写入 DSH home 之外的任何位置。
+- JSON 采用原子写入（临时文件 + 重命名），每个修复项都重新读取当前文件；`--apply` 结束后会运行一次全新的诊断。报告列出已执行、失败和仍然存在的问题；退出码反映修复后的状态。
+- `--only <ids>` 限定动作；没有可执行动作的 id 会列入报告的 `notApplicable`，不会被静默忽略。
+- 修复计划在编辑前计算；如果期间文件发生变化，请重新运行命令。对运行中的 DSH，profile 修改需要重新加载插件或重启后生效。
+- **不会自动修复，只给提示：** 安装/重装依赖与刷新 lockfile（使用 DSH 插件安装器或 `pnpm install`）、下载兼容的插件版本、Windows ACL 修复、重写 `cordis.patch.yml` 语法、修复损坏的 profile `package.json`，以及任何会话内容。备份和隔离区会积累在 DSH home 下，不再需要时请手动清理旧目录。
+
 ### 它刻意不做的事
 
-- 不修复、不删除、不重命名、不重置、不改写任何东西——不改 profile、不改 ACL、不回滚检查点。
+- 默认不修复任何东西：诊断只读。只有通过 `--apply` / `/doctor apply` 才会修复，且仅限上面列出的安全动作——绝不删除会话数据、安装软件包、修改插件代码、修改 ACL、触碰检查点或写入 DSH home 之外的位置。
 - 不调用模型、不做启动探测、不开放端口。
 - 不读取 `.env`、`.credentials.yaml`、token 或会话内容。只读取 `package.json`、`compatibility.json`、`cordis.patch.yml`、lockfile 文件名，以及目录项与大小；Windows 上执行 `icacls <目录>` 读取权限。
-- 不发起任何网络请求。
+- 不发起任何网络请求。`--redact` 只遮蔽打印报告中的路径（也包括修复与备份路径）。
 
 需要恢复（回滚检查点、重装依赖、隔离损坏的会话）时，请使用恢复工具（如 `dsh-doctor`）或 DSH 自带的插件管理器。
 
@@ -142,13 +184,13 @@ npm pack --dry-run     # 查看发布文件列表
 node bin/dsh-host-doctor.mjs --profile desktop --json
 ```
 
-核心是 `src/core` 下的纯 ESM：`semver.js`、`compatibility.js`、`state.js`、`evaluator.js`、`checks/*.js`、`report.js`（文本、JSON、Markdown）、`redact.js`（路径脱敏）、`compare.js`（基线比较）、`run.js`。插件入口 `index.js` 把 `dsh_doctor` 与 `/doctor` 接到同一引擎；`bin/dsh-host-doctor.mjs` 是 CLI。
+核心是 `src/core` 下的纯 ESM：`semver.js`、`compatibility.js`、`state.js`、`evaluator.js`、`bundles.js` 与 `sessions-scan.js`（共享分析器）、`checks/*.js`、`report.js`（文本、JSON、Markdown）、`redact.js`（路径脱敏）、`compare.js`（基线比较）、`repair.js`（计划、执行、备份、验证）、`run.js`。插件入口 `index.js` 把 `dsh_doctor` 与 `/doctor` 接到同一引擎；`bin/dsh-host-doctor.mjs` 是 CLI。
 
 参见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 隐私与安全
 
-报告包含本地路径与包名。`--redact`（或 `/doctor redact`）会把 DSH home、profile、workspace、安装目录路径替换为占位符，并遮盖其他用户主目录路径中的用户名；分享前仍请检查输出。详见 [SECURITY.md](SECURITY.md)。
+报告包含本地路径与包名。`--redact`（或 `/doctor redact`）会把 DSH home、profile、workspace、安装目录路径替换为占位符，并遮盖其他用户主目录路径中的用户名；分享前仍请检查输出。备份（`<home>/doctor-backups/`）与隔离区（`<home>/doctor-quarantine/`）包含旧 profile 文件和会话残留的副本——它们留在本地，请手动清理不再需要的目录。详见 [SECURITY.md](SECURITY.md)。
 
 ## 许可证
 
