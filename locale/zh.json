@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH Host Doctor — 环境诊断",
+    "description": "只读的 DeepSeek Harness 主机与环境诊断：检查 DSH 与 Node 运行时、profile 清单与依赖、插件与当前 DSH 的兼容性、插件行的实时状态、Windows ACL 与路径问题、磁盘空间和会话存储。在对话中输入 /doctor，或使用代理工具 dsh_doctor；命令行 dsh-host-doctor 输出同一份报告并支持 --json。插件不会修改文件，也不读取凭据或会话内容。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

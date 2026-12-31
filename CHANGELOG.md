@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- Chinese localization: `locale/zh.json`, `README.zh-CN.md` and `docs/DETAIL.zh.md`; language switcher links in all three READMEs.
+- GitHub issue templates (bug report asks for the `--json` report; feature request) and `docs/EXAMPLE-REPORT.md` with a sample broken-profile report and a next-steps table for common findings.
+
+### Changed
+
+- Version bump; no code or API changes since 0.1.2.
+
 ## [0.1.2] - 2026-12-31
 
 ### Fixed

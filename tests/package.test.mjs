@@ -39,7 +39,7 @@ test('files list covers every runtime, display and documentation asset', () => {
 });
 
 test('locales: plain-text meta in en and ru, detail documents exist', () => {
-  for (const lang of ['en', 'ru']) {
+  for (const lang of ['en', 'ru', 'zh']) {
     const locale = JSON.parse(read(`locale/${lang}.json`));
     const meta = locale.meta;
     assert.ok(meta.title && meta.title.length > 3);
@@ -79,7 +79,7 @@ test('cordis patch inserts our row and plugin entry registers tool and command',
 });
 
 test('required documentation files exist and are not empty', () => {
-  for (const rel of ['README.md', 'README.ru.md', 'CHANGELOG.md', 'LICENSE', 'SECURITY.md', 'CONTRIBUTING.md', '.github/workflows/ci.yml', '.gitignore']) {
+  for (const rel of ['README.md', 'README.ru.md', 'README.zh-CN.md', 'CHANGELOG.md', 'LICENSE', 'SECURITY.md', 'CONTRIBUTING.md', '.github/workflows/ci.yml', '.github/ISSUE_TEMPLATE/bug_report.md', 'docs/EXAMPLE-REPORT.md', '.gitignore']) {
     const text = read(rel);
     assert.ok(text.trim().length > 40, `${rel} has content`);
   }

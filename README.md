@@ -1,5 +1,7 @@
 # DSH Host Doctor
 
+English | [Русский](README.ru.md) | [中文](README.zh-CN.md)
+
 [![npm version](https://img.shields.io/npm/v/dsh-host-doctor)](https://www.npmjs.com/package/dsh-host-doctor)
 [![ci](https://github.com/Aleks-god/dsh-host-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/Aleks-god/dsh-host-doctor/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -117,6 +119,8 @@ npx dsh-host-doctor --sections host,profile,compatibility
 | `live` | DSH Host only: enabled plugin rows that are `failed` or `pending` (with the diagnostic), missing or broken bundles, active version exemptions; the CLI explains that live data is unavailable there |
 | `filesystem` | workspace exists and is readable; on Windows also effective read/write access, AppContainer package ACEs (`S-1-15-2-*` except the two well-known groups), informational counts of DSH sandbox grants (`S-1-4-*`) and `(DENY)` ACEs, and non-ASCII path pitfalls |
 | `sessions` | `sessions/` inventory and size, zero-byte `*.jsonl.zstd` files, leftover `*.tmp` files, `storages/` presence |
+
+See [docs/EXAMPLE-REPORT.md](docs/EXAMPLE-REPORT.md) for a sample broken-profile report and a next-steps table for common findings.
 
 ### What it deliberately does not do
 

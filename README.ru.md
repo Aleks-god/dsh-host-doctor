@@ -1,5 +1,7 @@
 # DSH Host Doctor
 
+[English](README.md) | Русский | [中文](README.zh-CN.md)
+
 [![npm version](https://img.shields.io/npm/v/dsh-host-doctor)](https://www.npmjs.com/package/dsh-host-doctor)
 [![ci](https://github.com/Aleks-god/dsh-host-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/Aleks-god/dsh-host-doctor/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -83,6 +85,8 @@ npx dsh-host-doctor --sections host,profile,compatibility
 | `live` | только внутри DSH Host: включённые строки плагинов в состоянии `failed` или `pending` (с диагностикой), отсутствующие или сломанные бандлы, активные исключения; в CLI секция поясняет, что живые данные недоступны |
 | `filesystem` | существование и читаемость workspace; в Windows дополнительно — эффективный доступ на чтение/запись, AppContainer-записи (`S-1-15-2-*`, кроме двух известных групп), справочные счётчики грантов песочницы DSH (`S-1-4-*`) и `(DENY)`, а также не-ASCII пути |
 | `sessions` | состав и размер каталога `sessions/`, файлы `*.jsonl.zstd` нулевого размера, оставшиеся `*.tmp`, наличие `storages/` |
+
+Пример отчёта на сломанном профиле и таблица «что делать» для частых находок — в [docs/EXAMPLE-REPORT.md](docs/EXAMPLE-REPORT.md).
 
 ### Чего плагин сознательно не делает
 
