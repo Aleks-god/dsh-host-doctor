@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-host-doctor
+      name: dsh-host-doctor
+      config: {}

@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-31
+
+### Added
+
+- DSH 0.4 host plugin `dsh-host-doctor`:
+  - `/doctor` slash command with optional section list (`/doctor host,profile,...`) and help;
+  - `dsh_doctor` agent tool (`workspace`, `sections`; returns report text plus `ok`, `exitCode`, `summary`);
+  - localized display metadata (English, Russian), icon and illustration.
+- Zero-dependency CLI `dsh-host-doctor` with `--json`, `--strict`, `--sections`, `--profile`, `--home`, `--workspace`, `--install-dir`, `--runtime-version`, `--no-color`.
+- Diagnostic sections:
+  - `host`: DSH runtime and version source, Node vs `engines.node`, DSH home writability, free disk space;
+  - `profile`: manifest, installed dependencies, `link:`/`file:` targets, enabled bundles, `cordis.patch.yml`, lockfile, `compatibility.json`;
+  - `compatibility`: every installed package against the running DSH via DSH's own `evaluatePluginCompatibility` (in-process inside the Host, Electron child process from a plain-Node CLI on ASAR installs) with a clearly labelled built-in fallback evaluator;
+  - `live`: enabled plugin rows in `failed`/`pending` with diagnostics, missing/broken bundles, active exemptions (pluginManager);
+  - `filesystem`: workspace access, Windows write access, AppContainer package ACE heuristic, informational sandbox-grant/deny counts, non-ASCII path warning;
+  - `sessions`: store inventory, zero-byte session files, leftover `*.tmp`, `storages/`.
+- Automatic re-exec of the CLI through the bundled Electron binary as Node (`ELECTRON_RUN_AS_NODE=1`) when the DSH installation lives inside `app.asar`.
+- Stable JSON report schema (`schemaVersion: 1`), exit codes `0/1/2`.
+- Test suite on `node:test` covering the range evaluator, compatibility rules, report generation, fixture profiles (healthy and broken), live plugin phases, ACL parsing, CLI exit codes and package metadata.
+- Repository scaffolding: README (English, Russian), CHANGELOG, MIT license, SECURITY, CONTRIBUTING, GitHub Actions CI, SVG icon and preview.
+
+### Verified
+
+- DSH `0.4.0-rc.1` Desktop on Windows 11 with Node 24.22.3 (Electron 44.11.5) and Node 26.14.0.
+
+### Known limitations
+
+- The ACL check is read-only heuristics: it flags foreign AppContainer package ACEs and reports effective access; it does not repair permissions and does not prove causality for every sandbox denial. For repairs use the `diagnose-windows-sandbox-acl` skill.
+- The fallback compatibility evaluator approximates SemVer range semantics; it is never used inside DSH and is always labelled in the report.
+- No network checks (latest versions, registry reachability) in this release.

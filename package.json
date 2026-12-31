@@ -1,0 +1,72 @@
+{
+  "name": "dsh-host-doctor",
+  "version": "0.1.0",
+  "description": "Read-only host and environment diagnostics for DeepSeek Harness (DSH): profile, dependencies, plugin compatibility, live plugin rows, Windows ACL, disk and sessions. A DSH 0.4 host plugin with the /doctor command, the dsh_doctor agent tool and a zero-dependency CLI with JSON output.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aleks-god/dsh-host-doctor.git"
+  },
+  "homepage": "https://github.com/Aleks-god/dsh-host-doctor#readme",
+  "bugs": {
+    "url": "https://github.com/Aleks-god/dsh-host-doctor/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": "^0.4.0-rc.1"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "bin": {
+    "dsh-host-doctor": "./bin/dsh-host-doctor.mjs"
+  },
+  "files": [
+    "index.js",
+    "bin",
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "README.ru.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "doctor",
+    "diagnostics",
+    "healthcheck",
+    "troubleshooting",
+    "windows-acl"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.4.0-rc.1 <0.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "doctor": "node bin/dsh-host-doctor.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
