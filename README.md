@@ -207,7 +207,7 @@ Releases are published to npm by GitHub Actions using **npm Trusted Publishing (
 - npm generates the provenance attestation automatically for trusted publishing from this public repository; no `--provenance` flag or token is needed;
 - a newly created trusted publisher connection is validated by the first successful publish and expires if that does not happen within two days.
 
-Token-based publishing is no longer required. Once trusted publishing is validated, the package's npm settings can be restricted to "Require two-factor authentication and disallow tokens", and old granular tokens should be revoked.
+Token-based publishing has been removed for this package: its npm publishing access is set to **Require two-factor authentication and disallow bypass 2fa tokens**, the `NPM_TOKEN` repository secret was deleted, and the npm account has no access tokens. For a fork, create your own trusted publisher connection on npmjs.com with the same fields (owner, repository, `publish.yml`, allow `npm publish`).
 
 To cut a release: bump `version` in `package.json` and `src/version.js`, update `CHANGELOG.md`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z` (optionally create a GitHub Release for that tag).
 

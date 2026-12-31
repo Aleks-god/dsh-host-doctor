@@ -23,7 +23,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 - The read-only promise is refined: diagnosis is read-only by default; repair runs only when explicitly requested. README (en/ru/zh), SECURITY, locale descriptions and the issue template now document the repair contract.
 - With `--apply`, the report, exit code and `--baseline` comparison describe the post-repair state.
-- npm publishing now uses **Trusted Publishing (OIDC)** instead of the `NPM_TOKEN` secret: the publish workflow keeps `id-token: write`, verifies that npm is at least 11.5.1, runs the tests and publishes with `npm publish --access public`. npm auto-generates the provenance attestation for trusted publishing; no token is stored in the repository. The trusted publisher connection on npmjs.com is `Aleks-god/dsh-host-doctor`, workflow `publish.yml`, permissions `npm publish` and `npm stage publish`.
+- npm publishing now uses **Trusted Publishing (OIDC)** instead of the `NPM_TOKEN` secret: the publish workflow keeps `id-token: write`, verifies that npm is at least 11.5.1, runs the tests and publishes with `npm publish --access public`. npm auto-generates the provenance attestation for trusted publishing; no token is stored in the repository. The trusted publisher connection on npmjs.com is `Aleks-god/dsh-host-doctor`, workflow `publish.yml`, permissions `npm publish` and `npm stage publish`. After the first successful OIDC publish, the package's publishing access was restricted to "Require two-factor authentication and disallow bypass 2fa tokens", the `NPM_TOKEN` repository secret was deleted and the obsolete npm automation token was revoked.
 
 ### Fixed
 

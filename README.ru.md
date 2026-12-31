@@ -173,7 +173,7 @@ npx dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale
 - npm автоматически создаёт provenance-аттестацию для trusted publishing из этого публичного репозитория — ни флаг `--provenance`, ни токен не нужны;
 - новая привязка Trusted Publisher подтверждается первой успешной публикацией и истекает, если её не сделать в течение двух дней.
 
-Токен для публикации больше не нужен. После подтверждения trusted publishing доступ к пакету на npm можно ограничить опцией «Require two-factor authentication and disallow tokens», а старые granular-токены — отозвать.
+Публикация по токену для этого пакета отключена: доступ к публикации на npm выставлен в **Require two-factor authentication and disallow bypass 2fa tokens**, секрет репозитория `NPM_TOKEN` удалён, а на npm-аккаунте не осталось ни одного access token. Для форка создайте собственную привязку trusted publisher на npmjs.com с теми же полями (owner, repository, `publish.yml`, разрешение `npm publish`).
 
 Как выпустить релиз: подними `version` в `package.json` и `src/version.js`, обнови `CHANGELOG.md`, закоммить, затем `git tag vX.Y.Z && git push origin vX.Y.Z` (по желанию — создай GitHub Release для тега).
 

@@ -173,7 +173,7 @@ npx dsh-host-doctor --apply --only bundles.dedupe,exemptions.remove-stale
 - 对于来自该公开仓库的 trusted publishing，npm 自动生成 provenance 证明，无需 `--provenance` 标志或 token；
 - 新建的 trusted publisher 连接由首次成功发布完成验证；若两天内未发布则过期。
 
-不再需要基于 token 的发布。验证 trusted publishing 之后，可以在 npm 包设置中选择 “Require two-factor authentication and disallow tokens”，并吊销旧的 granular token。
+本包已移除基于 token 的发布：npm 发布权限设置为 **Require two-factor authentication and disallow bypass 2fa tokens**，仓库密钥 `NPM_TOKEN` 已删除，npm 账号上也不再保留任何 access token。若使用 fork，请在 npmjs.com 上按相同字段（owner、repository、`publish.yml`、允许 `npm publish`）创建自己的 trusted publisher 连接。
 
 ## 开发
 
