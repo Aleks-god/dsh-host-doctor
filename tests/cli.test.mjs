@@ -54,7 +54,9 @@ test('healthy fixture: --json prints one JSON document and exits 0', () => {
     assert.equal(result.environment.profile.name, 'desktop');
     assert.equal(result.environment.runtime.version, '0.4.0-rc.1');
     assert.equal(result.environment.evaluator, 'fallback');
-    assert.ok(result.checks.length >= 20);
+    // Windows adds three Windows-only checks (win.acl.workspace, win.acl.home, win.paths).
+    const minimumChecks = process.platform === 'win32' ? 20 : 17;
+    assert.ok(result.checks.length >= minimumChecks, `expected at least ${minimumChecks} checks, got ${result.checks.length}`);
     assert.equal(result.summary.pass + result.summary.warn + result.summary.fail + result.summary.info, result.checks.length);
     assert.equal(run.stdout.trim().startsWith('{'), true);
   } finally {
