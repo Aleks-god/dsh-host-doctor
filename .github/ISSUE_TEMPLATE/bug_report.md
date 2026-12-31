@@ -19,10 +19,13 @@ Describe what you ran (command or `/doctor`) and what you expected to see.
 
 ## Report
 
-Paste the output of:
+Paste the output of one of these (the first is easiest to read; the second is machine-readable):
 
 ```bash
-npx dsh-host-doctor --json
+npx dsh-host-doctor --markdown --redact
+npx dsh-host-doctor --json --redact
 ```
 
-The JSON contains local paths (DSH home, profile, workspace) and package names — review it and redact anything you do not want to share.
+`--redact` replaces the DSH home, profile, workspace and installation paths with placeholders and masks your user name in other home-directory paths. Package names, check ids and diagnostics stay visible — review the report once before posting it.
+
+Inside DSH you can also run `/doctor brief redact` and paste the result.

@@ -35,6 +35,13 @@ Summary: 12 pass, 3 warn, 3 fail, 6 info — RESULT: PROBLEMS
 | `live.plugin.<id>` **WARN** (pending) | An enabled row is not active; often it waits for a service that a newer DSH renamed or removed | Update the plugin; for local forks check its `inject` list (for example DSH 0.4 renamed `timer` to `std:timer`) |
 | `live.bundle.<name>` **FAIL** | A bundle is enabled but missing or broken | Reinstall or disable the bundle in the plugin manager |
 | `profile.dep.<name>` **FAIL** | A declared dependency is missing/unreadable in `node_modules`, or a `link:`/`file:` target does not exist | Reinstall the profile dependencies, or fix the path in the profile `package.json` |
+| `profile.dep.<name>` **WARN** | The installed version does not satisfy the semver range declared in the profile `package.json` (link/alias/tag specs are not checked) | Reinstall the dependency so `node_modules` matches the manifest, or update the declared spec |
+| `profile.bundle.<name>` **FAIL** / **WARN** | A package declares `dsh.bundle.patch` but a listed patch file does not exist. FAIL when the bundle is enabled, WARN when it is declared but not enabled | Reinstall or update the plugin; disable it if the bundle is currently enabled and cannot be repaired |
+| `profile.bundle.<name>.manifest` **WARN** | The package is enabled in `dsh.profile.bundles` but has no `dsh.bundle` manifest, so it cannot provide a bundle | Update the plugin to a DSH 0.4 bundle, or remove it from `dsh.profile.bundles` |
+| `profile.bundles` **FAIL** / **WARN** | Enabled bundles whose package is missing/unreadable (FAIL), or duplicate, non-string, or unknown names that neither the profile nor the DSH installation provides (WARN) | Fix the name or install the plugin that provides the bundle |
+| `profile.compatibility` **INFO** / **WARN** | `compatibility.json` has exemptions that match no installed package (INFO, stale) or entries that are not arrays of runtime versions (WARN) | Remove stale entries; fix malformed ones (`"name@version": ["0.4.0-rc.1"]`) |
+| `profile.others` **INFO** | Other profiles exist under `<home>/profiles` and were not inspected | Run again with `--profile <name>` to inspect one |
+| `profile.dependencies` **WARN** | The profile `package.json` has a `dependencies` field that is not an object | Restore the dependencies map |
 | `profile.patch` **WARN** | `cordis.patch.yml` is empty or contains tab indentation | Replace tabs with spaces (YAML forbids tabs) |
 | `profile.lockfile` **WARN** | `pnpm-lock.yaml` is missing | Install the profile dependencies so pnpm writes a lockfile |
 | `host.node` **FAIL** | The Node version is outside the DSH package's `engines.node` | Install a Node.js version accepted by this DSH release |
@@ -42,9 +49,18 @@ Summary: 12 pass, 3 warn, 3 fail, 6 info — RESULT: PROBLEMS
 | `win.access.<label>` **FAIL** | The current user cannot read/write a checked directory | Fix Windows permissions for that directory |
 | `win.paths` **WARN** | DSH home, profile or workspace path contains non-ASCII characters | If you hit path-related failures, prefer ASCII-only paths |
 | `sessions.empty` / `sessions.tmp` **WARN** | Zero-byte session file or leftover `*.tmp` file | Inspect before removing anything |
+| `sessions.store` **WARN** | The session store or some of its folders could not be read; the inventory may be incomplete | Check permissions on the sessions directory |
 | `compat.audit` **WARN** | The DSH runtime version could not be determined, so the compatibility audit was skipped | Run inside DSH, or pass `--install-dir` / `--runtime-version` |
 | `compat.evaluator` **INFO** | Which evaluator produced the compatibility results | `official` (in-process) or `official-child` (Electron child process) are exact; `fallback` is an approximation used only when the installation cannot be reached |
 
 ## Sharing a report
 
-`npx dsh-host-doctor --json` produces a single JSON document that includes the environment block, summary and every check. It contains local paths — review it before pasting into an issue (see the bug report template).
+```bash
+npx dsh-host-doctor --markdown --redact     # readable report for an issue or discussion
+npx dsh-host-doctor --brief --redact        # only warnings and failures, plus the summary
+npx dsh-host-doctor --json --redact         # machine-readable document with the environment block
+npx dsh-host-doctor --json > before.json    # save a baseline ...
+npx dsh-host-doctor --baseline before.json --brief   # ... and list what changed
+```
+
+`--redact` replaces the DSH home, profile, workspace and installation paths with `<home>`, `<profile>`, `<workspace>` and `<install>`, and masks the user name in other home-directory paths (`C:\Users\<user>\...`, `/home/<user>/...`). It is best-effort string rewriting on the printed report: package names, check ids and diagnostics remain visible, so review the output once before posting it. The Markdown output is GitHub-flavoured, so it renders as-is in issues and discussions.

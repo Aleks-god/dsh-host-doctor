@@ -67,7 +67,7 @@ async function resolveWorkspace(ctx, requested, agent, signal) {
   return process.cwd();
 }
 
-async function diagnose(ctx, { workspace, sections, agent, signal, explicitWorkspace }) {
+async function diagnose(ctx, { workspace, sections, agent, signal, explicitWorkspace, redact }) {
   const profileContext = ctx.get('profileContext');
   return runDoctor({
     workspace,
@@ -77,6 +77,7 @@ async function diagnose(ctx, { workspace, sections, agent, signal, explicitWorks
     installDir: resolveInstallDir(),
     runtimeVersion: profileContext && profileContext.runtimeVersion ? profileContext.runtimeVersion : undefined,
     signal,
+    redact: Boolean(redact),
   });
 }
 
@@ -95,10 +96,12 @@ const SUMMARY_SCHEMA = {
 export function apply(ctx) {
   ctx.tools.register(defineTool({
     name: 'dsh_doctor',
-    description: 'Run read-only host diagnostics for DeepSeek Harness: runtime and Node versions, profile manifest and dependencies, plugin compatibility with the running DSH, live plugin row phases, Windows ACL and path checks, disk space and session storage. Returns a readable report with a pass/warn/fail summary. Use when DSH misbehaves, a plugin does not load, or after upgrading DSH.',
+    description: 'Run read-only host diagnostics for DeepSeek Harness: runtime and Node versions, profile manifest and dependencies, plugin compatibility with the running DSH, bundle manifests, live plugin row phases, Windows ACL and path checks, disk space and session storage. Returns a readable report with a pass/warn/fail summary. Use when DSH misbehaves, a plugin does not load, or after upgrading DSH.',
     parameters: {
       workspace: { type: 'string', description: 'Directory to inspect as the workspace; defaults to the session working directory.' },
       sections: { type: 'array', items: { type: 'string' }, description: `Optional section ids to limit the report: ${ALL_SECTIONS.join(', ')}.` },
+      brief: { type: 'boolean', description: 'Return only warnings and failures (plus the summary). Useful for long reports.' },
+      redact: { type: 'boolean', description: 'Mask local paths and user names with placeholders (<home>, <workspace>, ...) before returning the report.' },
     },
     output: {
       schema: {
@@ -122,11 +125,12 @@ export function apply(ctx) {
         agent: exec.agent,
         signal: exec.signal,
         explicitWorkspace: Boolean(requested),
+        redact: args.redact,
       });
       return {
         ok: result.ok,
         exitCode: exitCodeOf(result),
-        report: formatText(result, { color: false }),
+        report: formatText(result, { color: false, brief: Boolean(args.brief) }),
         summary: result.summary,
       };
     },
@@ -136,20 +140,30 @@ export function apply(ctx) {
     definitionId: 'dsh-host-doctor',
     name: 'doctor',
     description: 'Diagnose the DeepSeek Harness host environment (read-only)',
-    input: { hint: `[${ALL_SECTIONS.join('|')}]` },
+    input: { hint: '[sections...] [brief] [redact]' },
     async handler(invocation) {
       try {
         const raw = String(invocation.rawInput || '').trim();
         if (raw === 'help' || raw === '--help') {
-          return { kind: 'success', text: `Usage: /doctor [${ALL_SECTIONS.join(', ')}] — run read-only host diagnostics for this DSH environment.` };
+          return { kind: 'success', text: `Usage: /doctor [sections...] [brief] [redact] — run read-only host diagnostics for this DSH environment. Sections: ${ALL_SECTIONS.join(', ')}. brief shows only warnings and failures; redact masks local paths and user names.` };
         }
-        const sections = raw ? raw.split(/[\s,]+/).filter(Boolean) : undefined;
+        const tokens = raw ? raw.split(/[\s,]+/).filter(Boolean) : [];
+        let brief = false;
+        let redact = false;
+        const sectionTokens = [];
+        for (const token of tokens) {
+          const lower = token.toLowerCase();
+          if (lower === 'brief' || lower === '--brief' || lower === 'problems') brief = true;
+          else if (lower === 'redact' || lower === '--redact') redact = true;
+          else sectionTokens.push(token);
+        }
+        const sections = sectionTokens.length > 0 ? sectionTokens : undefined;
         const workspace = await resolveWorkspace(ctx, null, invocation.agent, undefined);
-        const result = await diagnose(ctx, { workspace, sections, agent: invocation.agent, explicitWorkspace: false });
-        return { kind: result.summary.fail > 0 ? 'error' : 'success', text: formatText(result, { color: false }) };
+        const result = await diagnose(ctx, { workspace, sections, agent: invocation.agent, explicitWorkspace: false, redact });
+        return { kind: result.summary.fail > 0 ? 'error' : 'success', text: formatText(result, { color: false, brief }) };
       } catch (error) {
         if (error instanceof DoctorUsageError) {
-          return { kind: 'error', text: `${error.message}\nUsage: /doctor [${ALL_SECTIONS.join(', ')}]` };
+          return { kind: 'error', text: `${error.message}\nUsage: /doctor [sections...] [brief] [redact] — sections: ${ALL_SECTIONS.join(', ')}` };
         }
         return { kind: 'error', text: `DSH Host Doctor failed: ${errorMessage(error)}` };
       }

@@ -14,7 +14,7 @@
 
 ## Reports may contain local information
 
-Text and JSON reports include absolute paths (DSH home, profile, workspace, install directory) and package names/versions. Review a report before pasting it into an issue or chat. There is no automatic redaction in `0.1.0`.
+Text, JSON and Markdown reports include absolute paths (DSH home, profile, workspace, install directory) and package names/versions. Use `--redact` on the CLI (or the `redact` token with `/doctor` and the `dsh_doctor` tool) to replace those roots with `<home>`, `<profile>`, `<workspace>` and `<install>` and to mask the user name in any other home-directory path. Redaction is best-effort string rewriting on the printed report: package names, check ids, diagnostics and non-path data stay visible, so review the output once before posting it.
 
 ## Reporting a vulnerability
 

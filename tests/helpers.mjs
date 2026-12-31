@@ -49,9 +49,18 @@ export function createFixture({ profileName = 'desktop', installVersion = '0.4.0
   };
 }
 
-/** Write an installed dependency manifest under <profile>/node_modules/<name>/package.json. */
+/**
+ * Write an installed dependency manifest under <profile>/node_modules/<name>/package.json.
+ * Declared bundle patch files are created next to it so the fixture stays consistent.
+ */
 export function addInstalledPackage(profileDir, manifest) {
-  writeJson(path.join(profileDir, 'node_modules', ...manifest.name.split('/'), 'package.json'), manifest);
+  const dir = path.join(profileDir, 'node_modules', ...manifest.name.split('/'));
+  writeJson(path.join(dir, 'package.json'), manifest);
+  const patch = manifest.dsh && manifest.dsh.bundle ? manifest.dsh.bundle.patch : undefined;
+  const entries = Array.isArray(patch) ? patch : [patch];
+  for (const rel of entries) {
+    if (typeof rel === 'string' && rel.trim() !== '') writeFile(path.resolve(dir, rel), '- insert: []\n');
+  }
 }
 
 /**
@@ -73,11 +82,13 @@ export function createHealthyFixture() {
     name: 'good-plugin',
     version: '1.0.0',
     engines: { dsh: '^0.4.0-rc.1' },
+    dsh: { bundle: { patch: './cordis.patch.yml' } },
   });
   addInstalledPackage(fx.profileDir, {
     name: 'local-plugin',
     version: '0.1.0',
     engines: { dsh: '^0.4.0-rc.1' },
+    dsh: { bundle: { patch: './cordis.patch.yml' } },
   });
   writeJson(path.join(fx.profileDir, 'package.json'), {
     name: 'dsh-profile-desktop',

@@ -4,6 +4,34 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-31
+
+### Added
+
+- Report views: `--brief` (show only warnings and failures) works for text and Markdown; `--format text|json|markdown` selects the output format (`--markdown` is an alias). The `dsh_doctor` tool accepts `brief` and `redact`; `/doctor` accepts `brief` (or `problems`) and `redact` tokens.
+- `--redact`: replaces the DSH home, profile, workspace and installation paths with placeholders (`<home>`, `<profile>`, `<workspace>`, `<install>`), masks user names in any other home-directory path, and marks the report `redacted: true`. Applies to text, JSON and Markdown.
+- `--baseline <report.json>`: compares the run with a previous `--json` report and lists fixed checks, new problems, status changes, added and removed checks (a `changes` block in JSON; a "Changes since baseline" block in text and Markdown).
+- Deeper profile checks:
+  - installed dependency version must satisfy the declared semver range (link/file/alias/tag specs are skipped);
+  - every `dsh.bundle.patch` file (string or array) must exist — FAIL when the bundle is enabled, WARN otherwise;
+  - an enabled bundle whose package has no `dsh.bundle` manifest is flagged;
+  - enabled bundle names that are neither a profile dependency nor part of the DSH installation are flagged;
+  - stale and malformed `compatibility.json` exemptions are reported;
+  - other profiles under `<home>/profiles` are listed as not inspected;
+  - a malformed `dependencies` field is reported instead of being silently ignored.
+- The session store check warns when the store root or individual folders cannot be read.
+
+### Fixed
+
+- `exitCode` in the JSON report now reflects `--strict` (it previously stayed `0` while the process exited with `1` on warnings).
+- An unreadable session store is no longer reported as an empty `PASS`.
+- `dsh_doctor`'s description now mentions bundle manifests.
+
+### Changed
+
+- Version bump to 0.3.0; `schemaVersion` stays `1` — `redacted` and `changes` are additive fields.
+- `profile.dependencies` now also verifies declared ranges and bundle manifests, and its PASS message says so.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

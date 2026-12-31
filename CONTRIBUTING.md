@@ -23,7 +23,9 @@ Requirements: Node `>=24.9`.
 | `src/core/evaluator.js`, `src/core/eval-child.mjs` | Picks official / Electron-child / fallback compatibility evaluator |
 | `src/core/semver.js`, `src/core/compatibility.js` | Fallback range and compatibility rules |
 | `src/core/checks/*.js` | One file per report section |
-| `src/core/report.js` | Text and JSON rendering, exit codes |
+| `src/core/report.js` | Text, JSON and Markdown rendering, `--brief`, exit codes |
+| `src/core/redact.js` | `--redact` path and user-name masking |
+| `src/core/compare.js` | `--baseline` report comparison |
 | `tests/` | Unit, fixture and CLI tests |
 
 ## Adding a check
@@ -32,7 +34,7 @@ Requirements: Node `>=24.9`.
 2. Keep checks read-only and side-effect free. Anything that mutates belongs to a different tool.
 3. Give the check a stable `id` (`section.something`); add tests in `tests/` using `createHealthyFixture`/`createFixture` from `tests/helpers.mjs`.
 4. Do not leak credentials or session contents in `message` or `hint`.
-5. Update the "What it checks" table in both README files and add a CHANGELOG entry.
+5. Update the "What it checks" table in all three README files (English, Russian, Chinese) and add a CHANGELOG entry.
 
 ## Verifying the plugin inside DSH
 

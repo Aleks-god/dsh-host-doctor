@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { formatBytes } from '../util.js';
+import { formatBytes, errorMessage } from '../util.js';
 
 const MAX_FILES = 20000;
 
@@ -19,13 +19,17 @@ export function sessionsChecks(state) {
     let emptyFiles = 0;
     let tmpFiles = 0;
     let truncated = false;
+    let unreadable = 0;
+    let rootError = null;
     const stack = [{ dir, depth: 0 }];
     while (stack.length > 0) {
       const current = stack.pop();
       let entries;
       try {
         entries = fs.readdirSync(current.dir, { withFileTypes: true });
-      } catch {
+      } catch (error) {
+        if (current.depth === 0) rootError = errorMessage(error);
+        else unreadable += 1;
         continue;
       }
       for (const entry of entries) {
@@ -53,17 +57,28 @@ export function sessionsChecks(state) {
       }
       if (truncated) break;
     }
-    out.push({
-      id: 'sessions.store',
-      status: 'PASS',
-      title: 'Session store',
-      message: `${buckets} project folder(s), ${sessionDirs} session folder(s), ${files} file(s), ${formatBytes(bytes)}${truncated ? ' (scan truncated)' : ''}`,
-    });
-    if (emptyFiles > 0) {
-      out.push({ id: 'sessions.empty', status: 'WARN', title: 'Empty session files', message: `${emptyFiles} zero-byte session file(s) found`, hint: 'Inspect them before deleting anything; zero-byte session records may be remnants of failed writes.' });
-    }
-    if (tmpFiles > 0) {
-      out.push({ id: 'sessions.tmp', status: 'WARN', title: 'Temporary files', message: `${tmpFiles} *.tmp file(s) left in the session store`, hint: 'Leftovers from an interrupted write; inspect before removing.' });
+    if (rootError) {
+      out.push({
+        id: 'sessions.store',
+        status: 'WARN',
+        title: 'Session store',
+        message: `cannot read the session store at ${dir}: ${rootError}`,
+        hint: 'Check permissions on the sessions directory; the session inventory could not be inspected.',
+      });
+    } else {
+      out.push({
+        id: 'sessions.store',
+        status: unreadable > 0 ? 'WARN' : 'PASS',
+        title: 'Session store',
+        message: `${buckets} project folder(s), ${sessionDirs} session folder(s), ${files} file(s), ${formatBytes(bytes)}${truncated ? ' (scan truncated)' : ''}${unreadable > 0 ? ` · ${unreadable} unreadable folder(s) skipped` : ''}`,
+        ...(unreadable > 0 ? { hint: 'Some session folders could not be listed; check permissions if sessions seem missing.' } : {}),
+      });
+      if (emptyFiles > 0) {
+        out.push({ id: 'sessions.empty', status: 'WARN', title: 'Empty session files', message: `${emptyFiles} zero-byte session file(s) found`, hint: 'Inspect them before deleting anything; zero-byte session records may be remnants of failed writes.' });
+      }
+      if (tmpFiles > 0) {
+        out.push({ id: 'sessions.tmp', status: 'WARN', title: 'Temporary files', message: `${tmpFiles} *.tmp file(s) left in the session store`, hint: 'Leftovers from an interrupted write; inspect before removing.' });
+      }
     }
   }
   const storages = path.join(home, 'storages');

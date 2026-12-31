@@ -1,17 +1,22 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { runDoctor, DoctorUsageError } from '../src/core/run.js';
-import { formatText, formatJson, exitCodeOf } from '../src/core/report.js';
+import { formatText, formatJson, formatMarkdown, exitCodeOf } from '../src/core/report.js';
 import { ALL_SECTIONS } from '../src/core/sections.js';
 import { defaultDesktopInstallDir, findElectronExecutable } from '../src/core/evaluator.js';
 import { TOOL_VERSION } from '../src/version.js';
 
+const FORMATS = ['text', 'json', 'markdown'];
+
 const HELP = `Usage: dsh-host-doctor [options]
 
 Read-only host and environment diagnostics for DeepSeek Harness (DSH).
-No file is modified and no network request is made.
+No DSH file is modified, no network request is made, and only the report is
+printed to stdout.
 
 Options:
   --profile <name|path>     Profile name under <home>/profiles or a profile directory
@@ -20,15 +25,26 @@ Options:
   --install-dir <dir>       DSH installation directory (default: $DSH_INSTALL_DIR)
   --runtime-version <ver>   Override the detected DSH runtime version
   --sections <list>         Comma-separated sections: ${ALL_SECTIONS.join(', ')}
-  --json                    Print a single JSON document
+  --format <fmt>            Output format: text (default), json or markdown
+  --json                    Alias for --format json
+  --markdown                Alias for --format markdown (GitHub-flavoured, paste into an issue)
+  --brief                   Show only warnings and failures (text and markdown)
+  --redact                  Replace local paths and user names with placeholders (<home>, <workspace>, ...)
+  --baseline <file>         Compare with a previous --json report and list what changed
   --strict                  Exit with 1 when warnings are present
   --no-color                Disable ANSI colors
   --version                 Print the version
   --help                    Show this help
 
-Exit codes: 0 healthy (or warnings without --strict), 1 failures found, 2 usage/internal error.`;
+Exit codes: 0 healthy (or warnings without --strict), 1 failures found (or warnings with --strict), 2 usage/internal error.
 
-const VALUE_OPTIONS = new Set(['--profile', '--home', '--workspace', '--install-dir', '--runtime-version', '--sections']);
+Examples:
+  dsh-host-doctor --brief
+  dsh-host-doctor --format markdown --redact > doctor.md
+  dsh-host-doctor --json > before.json
+  dsh-host-doctor --baseline before.json --brief`;
+
+const VALUE_OPTIONS = new Set(['--profile', '--home', '--workspace', '--install-dir', '--runtime-version', '--sections', '--format', '--baseline']);
 
 function parseArgs(argv) {
   const options = { color: true };
@@ -43,6 +59,9 @@ function parseArgs(argv) {
     if (arg === '--help' || arg === '-h') { options.help = true; continue; }
     if (arg === '--version' || arg === '-v') { options.version = true; continue; }
     if (arg === '--json') { options.json = true; continue; }
+    if (arg === '--markdown') { options.markdown = true; continue; }
+    if (arg === '--brief') { options.brief = true; continue; }
+    if (arg === '--redact') { options.redact = true; continue; }
     if (arg === '--strict') { options.strict = true; continue; }
     if (arg === '--no-color') { options.color = false; continue; }
     if (VALUE_OPTIONS.has(arg)) {
@@ -95,6 +114,21 @@ async function main() {
     }
   }
   const sections = options.sections ? options.sections.split(',').map((item) => item.trim()).filter(Boolean) : undefined;
+  const format = String(options.json ? 'json' : options.markdown ? 'markdown' : (options.format || 'text')).toLowerCase();
+  if (!FORMATS.includes(format)) {
+    process.stderr.write(`unknown format: ${format}; valid formats: ${FORMATS.join(', ')}\n`);
+    return 2;
+  }
+  let baseline;
+  if (options.baseline !== undefined) {
+    const file = path.resolve(options.baseline);
+    try {
+      baseline = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      process.stderr.write(`cannot read baseline report ${file}: ${error && error.message ? error.message : String(error)}\n`);
+      return 2;
+    }
+  }
   try {
     const result = await runDoctor({
       home: options.home,
@@ -104,9 +138,16 @@ async function main() {
       installDir: options.installDir,
       runtimeVersion: options.runtimeVersion,
       sections,
+      strict: Boolean(options.strict),
+      redact: Boolean(options.redact),
+      baseline,
     });
-    const color = options.color && process.stdout.isTTY && !process.env.NO_COLOR && !options.json;
-    process.stdout.write(`${options.json ? formatJson(result) : formatText(result, { color })}\n`);
+    const color = format === 'text' && options.color && process.stdout.isTTY && !process.env.NO_COLOR;
+    let text;
+    if (format === 'json') text = formatJson(result);
+    else if (format === 'markdown') text = formatMarkdown(result, { brief: Boolean(options.brief) });
+    else text = formatText(result, { color, brief: Boolean(options.brief) });
+    process.stdout.write(`${text}\n`);
     return exitCodeOf(result, { strict: Boolean(options.strict) });
   } catch (error) {
     if (error instanceof DoctorUsageError) {

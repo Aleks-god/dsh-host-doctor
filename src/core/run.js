@@ -9,6 +9,8 @@ import { filesystemChecks } from './checks/filesystem.js';
 import { sessionsChecks } from './checks/sessions.js';
 import { TOOL_NAME, TOOL_VERSION } from '../version.js';
 import { errorMessage } from './util.js';
+import { redactResult } from './redact.js';
+import { compareReports, baselineShapeError } from './compare.js';
 
 export class DoctorUsageError extends Error {
   constructor(message) {
@@ -44,11 +46,18 @@ const RUNNERS = {
  * @param {object} [options.evaluator] override evaluator
  * @param {object} [options.env] environment variables (default process.env)
  * @param {number} [options.now] fixed clock for deterministic tests
+ * @param {boolean} [options.strict] make warnings fail the exit code contract
+ * @param {boolean} [options.redact] mask local paths and user names in the result
+ * @param {object} [options.baseline] previous --json report to compare against
  * @param {AbortSignal} [options.signal]
  */
 export async function runDoctor(options = {}) {
   const { sections, unknown } = normalizeSections(options.sections);
   if (unknown.length > 0) throw new DoctorUsageError(`unknown section(s): ${unknown.join(', ')}; valid sections: ${ALL_SECTIONS.join(', ')}`);
+  if (options.baseline !== undefined && options.baseline !== null) {
+    const shapeError = baselineShapeError(options.baseline);
+    if (shapeError) throw new DoctorUsageError(`invalid baseline report: ${shapeError}`);
+  }
   const state = buildState(options, options.env || process.env);
   state.live = options.live || null;
   state.evaluator = options.evaluator || await createEvaluator({
@@ -84,12 +93,13 @@ export async function runDoctor(options = {}) {
     if (Object.hasOwn(summary, key)) summary[key] += 1;
   }
   const env = state.env;
+  const strict = Boolean(options.strict);
   const result = {
     schemaVersion: 1,
     generator: { name: TOOL_NAME, version: TOOL_VERSION },
     generatedAt: new Date(options.now !== undefined ? options.now : Date.now()).toISOString(),
     ok: summary.fail === 0,
-    exitCode: summary.fail > 0 ? 1 : 0,
+    exitCode: summary.fail > 0 || (strict && summary.warn > 0) ? 1 : 0,
     summary,
     sections,
     environment: {
@@ -111,5 +121,9 @@ export async function runDoctor(options = {}) {
     },
     checks,
   };
-  return result;
+  const final = options.redact ? redactResult(result) : result;
+  if (options.baseline !== undefined && options.baseline !== null) {
+    final.changes = compareReports(final, options.baseline);
+  }
+  return final;
 }

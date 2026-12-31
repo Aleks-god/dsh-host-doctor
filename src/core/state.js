@@ -46,6 +46,8 @@ export function buildState(options = {}, env = process.env) {
   }
 
   const packages = [];
+  const dependenciesMalformed = Boolean(profileManifest && profileManifest.dependencies !== undefined
+    && (profileManifest.dependencies === null || typeof profileManifest.dependencies !== 'object' || Array.isArray(profileManifest.dependencies)));
   const dependencies = profileManifest && profileManifest.dependencies && typeof profileManifest.dependencies === 'object' && !Array.isArray(profileManifest.dependencies)
     ? profileManifest.dependencies
     : {};
@@ -79,6 +81,29 @@ export function buildState(options = {}, env = process.env) {
   }
   packages.sort((a, b) => a.name.localeCompare(b.name));
 
+  // Other profiles under <home>/profiles that this run does not inspect.
+  let otherProfiles = [];
+  if (profileDir) {
+    const profilesDir = path.join(home, 'profiles');
+    const canon = (value) => (process.platform === 'win32' ? value.toLowerCase() : value);
+    const looksLikeProfile = (dir) => {
+      const read = readJsonFile(path.join(dir, 'package.json'));
+      if (!read.ok || !read.value || typeof read.value !== 'object' || Array.isArray(read.value)) return false;
+      const manifest = read.value;
+      return (typeof manifest.name === 'string' && manifest.name.startsWith('dsh-profile'))
+        || Boolean(manifest.dsh && typeof manifest.dsh === 'object');
+    };
+    try {
+      otherProfiles = fs.readdirSync(profilesDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && looksLikeProfile(path.join(profilesDir, entry.name)))
+        .map((entry) => entry.name)
+        .filter((name) => canon(path.resolve(profilesDir, name)) !== canon(path.resolve(profileDir)))
+        .sort();
+    } catch {
+      otherProfiles = [];
+    }
+  }
+
   let exemptions = {};
   let exemptionsError = null;
   let exemptionsFileExists = false;
@@ -111,7 +136,9 @@ export function buildState(options = {}, env = process.env) {
     },
     profileManifest,
     profileManifestError,
+    dependenciesMalformed,
     packages,
+    otherProfiles,
     exemptions,
     exemptionsError,
     exemptionsFileExists,
