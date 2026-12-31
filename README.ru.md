@@ -103,11 +103,14 @@ npx dsh-host-doctor --sections host,profile,compatibility
 
 ## Публикация
 
-Релизы публикуются в npm через GitHub Actions с **npm Trusted Publishing (OIDC)** — долгоживущие npm-токены в репозитории не хранятся:
+Релизы публикуются в npm через GitHub Actions:
 
-- пуш тега `v*` запускает [`.github/workflows/publish.yml`](.github/workflows/publish.yml): сначала тесты, затем `npm publish --access public` с `id-token: write`;
-- npm автоматически прикрепляет provenance-аттестации к опубликованному пакету;
-- trusted publisher привязан к репозиторию `Aleks-god/dsh-host-doctor` и файлу workflow `publish.yml`.
+- пуш тега `v*` запускает [`.github/workflows/publish.yml`](.github/workflows/publish.yml): сначала тесты, затем `npm publish --access public`;
+- авторизация в npm — через секрет репозитория `NPM_TOKEN`: granular-токен npm, ограниченный этим пакетом, с включённым **Bypass 2FA** (задаётся в **Settings → Secrets and variables → Actions** репозитория);
+- `id-token: write` позволяет npm прикрепить provenance-аттестации к опубликованному пакету;
+- сам токен в файлах репозитория не хранится.
+
+Trusted Publishing (OIDC, без долгоживущего токена) — следующий шаг; для него сначала нужно настроить двухфакторную аутентификацию npm-аккаунта.
 
 Как выпустить релиз: подними `version` в `package.json` и `src/version.js`, обнови `CHANGELOG.md`, закоммить, затем `git tag vX.Y.Z && git push origin vX.Y.Z` (по желанию — создай GitHub Release для тега).
 

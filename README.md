@@ -137,11 +137,14 @@ If you need recovery (restore a checkpoint, reconcile dependencies, quarantine a
 
 ## Publishing
 
-Releases are published to npm by GitHub Actions using **npm Trusted Publishing (OIDC)** — no long-lived npm tokens are stored in this repository:
+Releases are published to npm by GitHub Actions:
 
-- pushing a `v*` tag runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml): tests first, then `npm publish --access public` with `id-token: write`;
-- npm automatically attaches provenance attestations to the published package;
-- the trusted publisher is bound to the repository `Aleks-god/dsh-host-doctor` and the workflow file `publish.yml`.
+- pushing a `v*` tag runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml): tests first, then `npm publish --access public`;
+- npm authentication uses the repository secret `NPM_TOKEN` — a granular npm token scoped to this package with the **Bypass 2FA** option enabled (configure it in the repository's **Settings → Secrets and variables → Actions**);
+- `id-token: write` lets npm attach provenance attestations to the published package;
+- no npm token is stored in the repository files.
+
+Trusted Publishing (OIDC, no long-lived token) is the planned next step and requires two-factor authentication to be configured on the npm account first.
 
 To cut a release: bump `version` in `package.json` and `src/version.js`, update `CHANGELOG.md`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z` (optionally create a GitHub Release for that tag).
 

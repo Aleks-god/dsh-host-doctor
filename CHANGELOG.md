@@ -8,7 +8,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- GitHub Actions publish workflow (`.github/workflows/publish.yml`): pushing a `v*` tag runs the tests and publishes the package with npm Trusted Publishing (OIDC, `id-token: write`), so no long-lived npm tokens are stored in the repository. npm attaches provenance attestations automatically.
+- GitHub Actions publish workflow (`.github/workflows/publish.yml`): pushing a `v*` tag runs the tests and publishes the package to npm using the repository secret `NPM_TOKEN` (a granular npm token with publish permission and Bypass 2FA), with provenance attestations via `id-token: write`. No npm token is stored in the repository files.
 
 ### Changed
 
